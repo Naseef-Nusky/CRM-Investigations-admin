@@ -1,70 +1,96 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { api } from '../lib/api'
 
-const nav = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/clients', label: 'Clients' },
-  { to: '/calls', label: 'Calls' },
-  { to: '/enquiries', label: 'Enquiries' },
-  { to: '/services', label: 'Services' },
-  { to: '/quotations', label: 'Quotations' },
-  { to: '/cases', label: 'Cases' },
-  { to: '/investigators', label: 'Investigators' },
-  { to: '/finance', label: 'Finance' },
-  { to: '/emails', label: 'Emails' },
-  { to: '/reminders', label: 'Reminders' },
-  { to: '/settings', label: 'Settings' },
+const MODULES = [
+  {
+    id: 'dashboard',
+    label: 'Platform',
+    to: '/',
+    end: true,
+    lists: [
+      { label: 'All companies', to: '/' },
+      { label: 'Trials', to: '/?status=TRIAL' },
+      { label: 'Active', to: '/?status=ACTIVE' },
+      { label: 'Suspended', to: '/?status=SUSPENDED' },
+    ],
+  },
 ]
+
+function Icon() {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M4 13h7V4H4v9zm9 7h7V4h-7v16zM4 20h7v-5H4v5z" />
+    </svg>
+  )
+}
+
+function breadcrumb(pathname) {
+  if (pathname === '/') return 'Companies'
+  const parts = pathname.split('/').filter(Boolean)
+  return parts
+    .map((p) => p.replace(/-/g, ' '))
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(' › ')
+}
 
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState(null)
-  const [searching, setSearching] = useState(false)
+  const location = useLocation()
+  const [mobileNav, setMobileNav] = useState(false)
+  const active = useMemo(() => MODULES[0], [])
 
   async function handleLogout() {
     await logout()
     navigate('/login')
   }
 
-  async function runSearch(e) {
-    e.preventDefault()
-    if (q.trim().length < 2) {
-      setResults(null)
-      return
-    }
-    setSearching(true)
-    try {
-      const res = await api(`/dashboard/search?q=${encodeURIComponent(q.trim())}`)
-      setResults(res.data)
-    } catch {
-      setResults({ clients: [], investigations: [], calls: [] })
-    } finally {
-      setSearching(false)
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-slate-100 flex">
-      <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0">
-        <div className="px-5 py-6 border-b border-slate-700">
-          <p className="text-xs uppercase tracking-widest text-slate-400">Bespoke</p>
-          <h1 className="text-lg font-semibold leading-tight mt-1">Investigation CRM</h1>
+    <div className="min-h-screen flex bg-[var(--crm-bg)] text-[var(--crm-text)]">
+      <aside className="hidden md:flex w-16 shrink-0 flex-col bg-[var(--crm-rail)] text-slate-200">
+        <div className="h-14 flex items-center justify-center border-b border-white/10">
+          <span className="h-8 w-8 rounded-full bg-[var(--crm-accent)] text-[var(--crm-rail)] text-xs font-bold flex items-center justify-center">
+            P
+          </span>
         </div>
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {nav.map((item) => (
+        <nav className="flex-1 py-2 space-y-1 overflow-y-auto">
+          {MODULES.map((m) => (
+            <NavLink
+              key={m.id}
+              to={m.to}
+              end={m.end}
+              title={m.label}
+              className={({ isActive }) =>
+                `mx-1.5 flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[10px] leading-tight ${
+                  isActive
+                    ? 'bg-[var(--crm-accent)] text-[var(--crm-rail)] font-semibold'
+                    : 'text-slate-300 hover:bg-[var(--crm-rail-hover)] hover:text-white'
+                }`
+              }
+            >
+              <Icon />
+              <span className="truncate max-w-full px-0.5 text-center">{m.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <aside className="hidden lg:flex w-56 shrink-0 flex-col border-r border-[var(--crm-border)] bg-white">
+        <div className="px-4 py-4 border-b border-[var(--crm-border)]">
+          <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--crm-muted)]">Platform admin</p>
+          <h1 className="text-base font-semibold mt-1">All companies</h1>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+          {(active?.lists || []).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.end}
               className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm ${
+                `block rounded px-3 py-2 text-sm ${
                   isActive
-                    ? 'bg-slate-700 text-white'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-[#e6f7fb] text-[var(--crm-accent-strong)] font-medium'
+                    : 'text-[var(--crm-muted)] hover:bg-[var(--crm-bg)] hover:text-[var(--crm-text)]'
                 }`
               }
             >
@@ -72,84 +98,64 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="px-4 py-4 border-t border-slate-700 text-sm">
-          <p className="font-medium">
+        <div className="border-t border-[var(--crm-border)] px-4 py-3 text-sm">
+          <p className="font-medium truncate">
             {user?.firstName} {user?.lastName}
           </p>
-          <p className="text-slate-400 text-xs mt-0.5">{user?.role?.replaceAll('_', ' ')}</p>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-3 text-xs text-slate-300 hover:text-white underline"
-          >
+          <p className="text-xs text-[var(--crm-muted)] mt-0.5">Platform admin</p>
+          <button type="button" onClick={handleLogout} className="mt-2 text-xs text-[var(--crm-accent-strong)] underline">
             Sign out
           </button>
         </div>
       </aside>
-      <main className="flex-1 overflow-auto min-w-0">
-        <div className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur border-b border-slate-200 px-6 py-3">
-          <form onSubmit={runSearch} className="max-w-6xl mx-auto flex gap-2 relative">
-            <input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value)
-                if (e.target.value.trim().length < 2) setResults(null)
-              }}
-              placeholder="Search clients, cases, phone, email…"
-              className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-14 shrink-0 border-b border-[var(--crm-border)] bg-white flex items-center gap-3 px-3 md:px-4">
+          <button
+            type="button"
+            className="md:hidden rounded border border-[var(--crm-border)] px-2.5 py-1.5 text-sm"
+            onClick={() => setMobileNav((v) => !v)}
+          >
+            Menu
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-[var(--crm-muted)] truncate">Platform › {breadcrumb(location.pathname)}</p>
+          </div>
+        </header>
+
+        {mobileNav && (
+          <div className="md:hidden border-b border-[var(--crm-border)] bg-white px-3 py-3 space-y-1">
+            {MODULES.map((m) => (
+              <NavLink
+                key={m.id}
+                to={m.to}
+                end={m.end}
+                onClick={() => setMobileNav(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 rounded px-3 py-2 text-sm ${
+                    isActive ? 'bg-[#e6f7fb] text-[var(--crm-accent-strong)]' : 'text-[var(--crm-text)]'
+                  }`}
+                >
+                <Icon />
+                {m.label}
+              </NavLink>
+            ))}
             <button
-              type="submit"
-              className="rounded-md bg-slate-900 text-white px-4 py-2 text-sm"
-              disabled={searching}
+              type="button"
+              onClick={handleLogout}
+              className="block w-full text-left px-3 py-2 text-sm text-[var(--crm-accent-strong)]"
             >
-              {searching ? '…' : 'Search'}
+              Sign out
             </button>
-            {results && (
-              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-sm max-h-80 overflow-auto">
-                <p className="text-xs uppercase text-slate-500 mb-2">Clients</p>
-                {(results.clients || []).length === 0 && (
-                  <p className="text-slate-500 mb-2">No clients</p>
-                )}
-                {(results.clients || []).map((c) => (
-                  <Link
-                    key={c.id}
-                    to={`/clients/${c.id}`}
-                    onClick={() => setResults(null)}
-                    className="block py-1.5 hover:underline"
-                  >
-                    {c.fullName} · {c.telephone || c.email || '—'}
-                  </Link>
-                ))}
-                <p className="text-xs uppercase text-slate-500 mt-3 mb-2">Cases</p>
-                {(results.investigations || []).length === 0 && (
-                  <p className="text-slate-500 mb-2">No cases</p>
-                )}
-                {(results.investigations || []).map((i) => (
-                  <Link
-                    key={i.id}
-                    to={`/cases/${i.id}`}
-                    onClick={() => setResults(null)}
-                    className="block py-1.5 hover:underline"
-                  >
-                    {i.reference} · {i.client?.fullName} · {i.status}
-                  </Link>
-                ))}
-                <p className="text-xs uppercase text-slate-500 mt-3 mb-2">Calls</p>
-                {(results.calls || []).slice(0, 5).map((call) => (
-                  <p key={call.id} className="py-1 text-slate-600">
-                    {call.personSpokenTo || call.telephone} · {call.outcome} ·{' '}
-                    {call.client?.fullName || '—'}
-                  </p>
-                ))}
-              </div>
-            )}
-          </form>
-        </div>
-        <div className="max-w-6xl mx-auto px-6 py-8">
-          <Outlet />
-        </div>
-      </main>
+          </div>
+        )}
+
+        <main className="flex-1 overflow-auto">
+          <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-5 md:py-6">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

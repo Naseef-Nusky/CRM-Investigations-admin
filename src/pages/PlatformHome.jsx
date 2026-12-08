@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { api } from '../lib/api'
+import { Badge, btnSecondary, inputCls, label } from '../components/ui'
+
+const STATUS_TONE = {
+  TRIAL: 'amber',
+  ACTIVE: 'green',
+  SUSPENDED: 'red',
+  CANCELLED: 'slate',
+}
+
+export default function PlatformHome() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [overview, setOverview] = useState(null)
+  const [organizations, setOrganizations] = useState([])
+  const [q, setQ] = useState(searchParams.get('q') || '')
+  const [status, setStatus] = useState(searchParams.get('status') || '')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  async function fetchData(search, statusFilter) {
+    setLoading(true)
+    setError('')
+    try {
+      const params = new URLSearchParams()
+      if (search.trim()) params.set('q', search.trim())
+      if (statusFilter) params.set('status', statusFilter)
+      const [ov, list] = await Promise.all([
+        api('/platform/overview'),
+        api(`/platform/organizations?${params.toString()}`),
+      ])
+      setOverview(ov.data)
+      setOrganizations(list.data.organizations)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function applyFilters(search = q, statusFilter = status) {
+    const params = new URLSearchParams()
+    if (search.trim()) params.set('q', search.trim())
+    if (statusFilter) params.set('status', statusFilter)
+    setSearchParams(params)
+  }
+
+  useEffect(() => {
+    const nextQ = searchParams.get('q') || ''
+    const nextStatus = searchParams.get('status') || ''
+    setQ(nextQ)
+    setStatus(nextStatus)
+    fetchData(nextQ, nextStatus)
+  }, [searchParams])
+
+  const cards = overview
+    ? [
+        { label: 'Companies', value: overview.organizations.total },
+        { label: 'On trial', value: overview.organizations.trial },
+        { label: 'Active', value: overview.organizations.active },
+        { label: 'Suspended', value: overview.organizations.suspended },
+        { label: 'Trial ending ≤7d', value: overview.organizations.trialEndingSoon },
+        { label: 'Users', value: overview.users },
+        { label: 'Cases', value: overview.cases },
+      ]
+    : []
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-semibold text-slate-900">Companies</h2>
+        <p className="text-sm text-slate-600 mt-1">
+          Manage every investigation company on Investigators CRM
+        </p>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+        {cards.map((c) => (
+          <div key={c.label} className="rounded-lg border border-[var(--crm-border)] bg-white px-3 py-3">
+            <p className="text-[11px] uppercase tracking-wide text-[var(--crm-muted)]">{c.label}</p>
+            <p className="text-2xl font-semibold mt-1">{loading ? '—' : c.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[16rem] flex-1">
+          <label className="text-xs text-slate-600">Search companies</label>
+          <input
+            className={inputCls}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Name or subdomain slug"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyFilters()
+            }}
+          />
+        </div>
+        <div>
+          <label className="text-xs text-slate-600">Status</label>
+          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All</option>
+            <option value="TRIAL">Trial</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </div>
+        <button type="button" className={btnSecondary} onClick={() => applyFilters()}>
+          Filter
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-[var(--crm-border)] bg-white">
+        <table className="min-w-full text-sm">
+          <thead className="bg-[var(--crm-bg)] text-left text-xs uppercase text-[var(--crm-muted)]">
+            <tr>
+              <th className="px-4 py-3 font-medium">Company</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Plan</th>
+              <th className="px-4 py-3 font-medium">Trial ends</th>
+              <th className="px-4 py-3 font-medium">Users</th>
+              <th className="px-4 py-3 font-medium">Cases</th>
+              <th className="px-4 py-3 font-medium">Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {organizations.map((org) => (
+              <tr key={org.id} className="border-t border-[var(--crm-border)] hover:bg-slate-50">
+                <td className="px-4 py-3">
+                  <Link to={`/companies/${org.id}`} className="font-medium text-[var(--crm-accent-strong)] hover:underline">
+                    {org.name}
+                  </Link>
+                  <p className="text-xs text-[var(--crm-muted)] mt-0.5">{org.slug}</p>
+                </td>
+                <td className="px-4 py-3">
+                  <Badge status={org.status} tone={STATUS_TONE[org.status]} />
+                </td>
+                <td className="px-4 py-3">{label(org.plan)}</td>
+                <td className="px-4 py-3">
+                  {org.trialEndsAt ? new Date(org.trialEndsAt).toLocaleDateString('en-GB') : '—'}
+                </td>
+                <td className="px-4 py-3">{org.counts?.users ?? 0}</td>
+                <td className="px-4 py-3">{org.counts?.cases ?? 0}</td>
+                <td className="px-4 py-3">{new Date(org.createdAt).toLocaleDateString('en-GB')}</td>
+              </tr>
+            ))}
+            {!loading && organizations.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-[var(--crm-muted)]">
+                  No companies found
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

@@ -1,8 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-const STAFF = ['SUPER_ADMIN', 'MANAGEMENT', 'OFFICE_ADMIN', 'ACCOUNTS']
-
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
 
@@ -14,7 +12,8 @@ export default function ProtectedRoute({ children }) {
     )
   }
 
-  if (!user || !STAFF.includes(user.role)) {
+  const isPlatform = user?.role === 'PLATFORM_ADMIN' && user?.organization?.isPlatform
+  if (!user || !isPlatform) {
     return <Navigate to="/login" replace />
   }
 

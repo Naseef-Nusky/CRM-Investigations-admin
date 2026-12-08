@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 export const inputCls = 'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white'
 export const btnPrimary =
-  'rounded-md bg-slate-900 text-white px-4 py-2 text-sm disabled:opacity-60 hover:bg-slate-800'
+  'rounded-md bg-[var(--crm-accent)] text-white px-4 py-2 text-sm disabled:opacity-60 hover:bg-[var(--crm-accent-strong)]'
 export const btnSecondary =
   'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60'
 export const btnSmall =

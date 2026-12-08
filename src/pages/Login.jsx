@@ -3,16 +3,16 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function Login() {
-  const { user, login } = useAuth()
+  const { user, login, logout } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('admin@bespoke.local')
-  const [password, setPassword] = useState('Admin@Secure123!')
+  const [email, setEmail] = useState('platform@bespoke.local')
+  const [password, setPassword] = useState('Platform@Secure123!')
   const [totpCode, setTotpCode] = useState('')
   const [needs2FA, setNeeds2FA] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user && ['SUPER_ADMIN', 'MANAGEMENT', 'OFFICE_ADMIN', 'ACCOUNTS'].includes(user.role)) {
+  if (user?.role === 'PLATFORM_ADMIN' && user?.organization?.isPlatform) {
     return <Navigate to="/" replace />
   }
 
@@ -26,8 +26,9 @@ export default function Login() {
     setSubmitting(true)
     try {
       const loggedIn = await login(email.trim(), password, totpCode || undefined)
-      if (loggedIn.role === 'INVESTIGATOR') {
-        setError('Investigators must use the Investigator Portal')
+      if (!(loggedIn.role === 'PLATFORM_ADMIN' && loggedIn.organization?.isPlatform)) {
+        await logout()
+        setError('This Admin app is only for managing all companies. Investigation companies should use the frontend CRM.')
         return
       }
       navigate('/')
@@ -44,11 +45,13 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-xl p-8">
-        <p className="text-xs uppercase tracking-widest text-slate-500">Bespoke Investigation CRM</p>
-        <h1 className="text-2xl font-semibold text-slate-900 mt-2">Staff sign in</h1>
-        <p className="text-sm text-slate-600 mt-1">Secure access for office and management users.</p>
+    <div className="min-h-screen bg-[var(--crm-rail)] flex items-center justify-center px-4">
+      <div className="w-full max-w-md bg-white rounded-xl border border-[var(--crm-border)] p-8">
+        <p className="text-xs uppercase tracking-widest text-[var(--crm-muted)]">Investigators CRM</p>
+        <h1 className="text-2xl font-semibold text-[var(--crm-text)] mt-2">Platform admin</h1>
+        <p className="text-sm text-[var(--crm-muted)] mt-1">
+          Manage every investigation company — trials, plans, suspend / activate, and users.
+        </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -91,19 +94,14 @@ export default function Login() {
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value)}
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800"
-                placeholder="6-digit code"
               />
             </div>
           )}
-          {error && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-md px-3 py-2">
-              {error}
-            </p>
-          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-slate-900 text-white py-2.5 text-sm font-medium hover:bg-slate-800 disabled:opacity-60"
+            className="w-full rounded-md bg-[var(--crm-accent)] hover:bg-[var(--crm-accent-strong)] text-white py-2.5 text-sm font-medium disabled:opacity-60"
           >
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
