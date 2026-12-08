@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../lib/api'
-import { Badge, btnPrimary, btnSecondary, inputCls, label } from '../components/ui'
+import { api, apiDownload, apiUpload } from '../lib/api'
+import FilePreview from '../components/FilePreview'
+import { Badge, btnPrimary, btnSecondary, btnSmall, inputCls, label } from '../components/ui'
 
 const STATUS_TONE = {
   TRIAL: 'amber',
@@ -39,11 +40,28 @@ const PAYMENT_STATUSES = [
   'CANCELLED',
 ]
 
+const CALL_OUTCOMES = [
+  'NEW_ENQUIRY',
+  'QUOTATION_DISCUSSED',
+  'SERVICE_AGREED',
+  'PAYMENT_DISCUSSED',
+  'PAYMENT_CONFIRMED',
+  'AWAITING_CLIENT_DECISION',
+  'SERVICE_DECLINED',
+  'FOLLOW_UP_REQUIRED',
+  'INVESTIGATION_UPDATE',
+  'GENERAL_ENQUIRY',
+  'NO_ANSWER',
+  'VOICEMAIL_LEFT',
+]
+
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'clients', label: 'Clients' },
   { id: 'cases', label: 'Cases' },
   { id: 'enquiries', label: 'Enquiries' },
+  { id: 'calls', label: 'Calls' },
+  { id: 'files', label: 'Files' },
   { id: 'finance', label: 'Finance' },
   { id: 'users', label: 'Users' },
 ]
@@ -66,7 +84,24 @@ export default function PlatformCompanyDetail() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState({ name: '', plan: '', trialEndsAt: '', status: '' })
+  const [form, setForm] = useState({
+    name: '',
+    plan: '',
+    trialEndsAt: '',
+    status: '',
+    tradingName: '',
+    email: '',
+    phone: '',
+    website: '',
+    addressLine1: '',
+    addressLine2: '',
+    city: '',
+    postcode: '',
+    country: '',
+    companyNumber: '',
+    vatNumber: '',
+    language: 'en-GB',
+  })
   const [extendDays, setExtendDays] = useState(30)
 
   const [clientForm, setClientForm] = useState(emptyClient)
@@ -105,11 +140,42 @@ export default function PlatformCompanyDetail() {
     notes: '',
   })
   const [editPayment, setEditPayment] = useState(null)
+  const [callForm, setCallForm] = useState({
+    direction: 'INCOMING',
+    outcome: 'GENERAL_ENQUIRY',
+    clientId: '',
+    investigationId: '',
+    telephone: '',
+    personSpokenTo: '',
+    purpose: '',
+    notes: '',
+    followUpAt: '',
+  })
+  const [docForm, setDocForm] = useState({
+    file: null,
+    title: '',
+    category: '',
+    clientId: '',
+    investigationId: '',
+  })
+  const [evidenceForm, setEvidenceForm] = useState({
+    file: null,
+    title: '',
+    notes: '',
+    investigationId: '',
+  })
+  const [preview, setPreview] = useState(null)
+  const [docInputKey, setDocInputKey] = useState(0)
+  const [evidenceInputKey, setEvidenceInputKey] = useState(0)
 
   const clients = crm?.clients || []
   const cases = crm?.cases || []
   const services = crm?.services || []
   const investigators = crm?.investigators || []
+  const documents = crm?.documents || []
+  const calls = crm?.calls || []
+  const invoices = crm?.invoices || []
+  const evidence = crm?.evidence || []
 
   const casesForClient = useMemo(() => {
     if (!paymentForm.clientId) return cases
@@ -127,6 +193,18 @@ export default function PlatformCompanyDetail() {
       trialEndsAt: organization.trialEndsAt
         ? new Date(organization.trialEndsAt).toISOString().slice(0, 10)
         : '',
+      tradingName: organization.tradingName || '',
+      email: organization.email || '',
+      phone: organization.phone || '',
+      website: organization.website || '',
+      addressLine1: organization.addressLine1 || '',
+      addressLine2: organization.addressLine2 || '',
+      city: organization.city || '',
+      postcode: organization.postcode || '',
+      country: organization.country || '',
+      companyNumber: organization.companyNumber || '',
+      vatNumber: organization.vatNumber || '',
+      language: organization.language || 'en-GB',
     })
   }
 
@@ -177,21 +255,23 @@ export default function PlatformCompanyDetail() {
       {error && <p className="text-sm text-red-600">{error}</p>}
       {message && <p className="text-sm text-emerald-700">{message}</p>}
 
-      <div className="flex flex-wrap gap-1 border-b border-[var(--crm-border)]">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`px-3 py-2 text-sm border-b-2 -mb-px ${
-              tab === t.id
-                ? 'border-[var(--crm-accent)] text-[var(--crm-accent-strong)] font-medium'
-                : 'border-transparent text-[var(--crm-muted)] hover:text-[var(--crm-text)]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="-mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto border-b border-[var(--crm-border)]">
+        <div className="flex gap-1 min-w-max">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap ${
+                tab === t.id
+                  ? 'border-[var(--crm-accent)] text-[var(--crm-accent-strong)] font-medium'
+                  : 'border-transparent text-[var(--crm-muted)] hover:text-[var(--crm-text)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {org && tab === 'overview' && (
@@ -218,6 +298,9 @@ export default function PlatformCompanyDetail() {
               <Field label="Name">
                 <input className={inputCls} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
               </Field>
+              <Field label="Trading name">
+                <input className={inputCls} value={form.tradingName} onChange={(e) => setForm((f) => ({ ...f, tradingName: e.target.value }))} />
+              </Field>
               <Field label="Plan">
                 <input className={inputCls} value={form.plan} onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value }))} />
               </Field>
@@ -231,6 +314,42 @@ export default function PlatformCompanyDetail() {
               </Field>
               <Field label="Trial end date">
                 <input type="date" className={inputCls} value={form.trialEndsAt} onChange={(e) => setForm((f) => ({ ...f, trialEndsAt: e.target.value }))} />
+              </Field>
+              <Field label="Language">
+                <select className={inputCls} value={form.language} onChange={(e) => setForm((f) => ({ ...f, language: e.target.value }))}>
+                  <option value="en-GB">English (UK)</option>
+                  <option value="en-US">English (US)</option>
+                </select>
+              </Field>
+              <Field label="Email">
+                <input className={inputCls} value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+              </Field>
+              <Field label="Phone">
+                <input className={inputCls} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+              </Field>
+              <Field label="Website">
+                <input className={inputCls} value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />
+              </Field>
+              <Field label="Company number">
+                <input className={inputCls} value={form.companyNumber} onChange={(e) => setForm((f) => ({ ...f, companyNumber: e.target.value }))} />
+              </Field>
+              <Field label="VAT number">
+                <input className={inputCls} value={form.vatNumber} onChange={(e) => setForm((f) => ({ ...f, vatNumber: e.target.value }))} />
+              </Field>
+              <Field label="Address line 1">
+                <input className={inputCls} value={form.addressLine1} onChange={(e) => setForm((f) => ({ ...f, addressLine1: e.target.value }))} />
+              </Field>
+              <Field label="Address line 2">
+                <input className={inputCls} value={form.addressLine2} onChange={(e) => setForm((f) => ({ ...f, addressLine2: e.target.value }))} />
+              </Field>
+              <Field label="City">
+                <input className={inputCls} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+              </Field>
+              <Field label="Postcode">
+                <input className={inputCls} value={form.postcode} onChange={(e) => setForm((f) => ({ ...f, postcode: e.target.value }))} />
+              </Field>
+              <Field label="Country">
+                <input className={inputCls} value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} />
               </Field>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -247,6 +366,18 @@ export default function PlatformCompanyDetail() {
                         plan: form.plan,
                         status: form.status,
                         trialEndsAt: form.trialEndsAt || null,
+                        language: form.language,
+                        tradingName: form.tradingName || null,
+                        email: form.email || null,
+                        phone: form.phone || null,
+                        website: form.website || null,
+                        addressLine1: form.addressLine1 || null,
+                        addressLine2: form.addressLine2 || null,
+                        city: form.city || null,
+                        postcode: form.postcode || null,
+                        country: form.country || null,
+                        companyNumber: form.companyNumber || null,
+                        vatNumber: form.vatNumber || null,
                       }),
                     }), { reloadCrm: false })
                 }
@@ -840,6 +971,300 @@ export default function PlatformCompanyDetail() {
         </div>
       )}
 
+      {org && tab === 'calls' && (
+        <div className="space-y-4">
+          <Panel title="Log call">
+            <div className="grid md:grid-cols-2 gap-3">
+              <Field label="Direction">
+                <select className={inputCls} value={callForm.direction} onChange={(e) => setCallForm((f) => ({ ...f, direction: e.target.value }))}>
+                  <option value="INCOMING">Incoming</option>
+                  <option value="OUTGOING">Outgoing</option>
+                </select>
+              </Field>
+              <Field label="Outcome">
+                <select className={inputCls} value={callForm.outcome} onChange={(e) => setCallForm((f) => ({ ...f, outcome: e.target.value }))}>
+                  {CALL_OUTCOMES.map((o) => (
+                    <option key={o} value={o}>{label(o)}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Client">
+                <select className={inputCls} value={callForm.clientId} onChange={(e) => setCallForm((f) => ({ ...f, clientId: e.target.value }))}>
+                  <option value="">Optional</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                </select>
+              </Field>
+              <Field label="Case">
+                <select className={inputCls} value={callForm.investigationId} onChange={(e) => setCallForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                  <option value="">Optional</option>
+                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference} · {c.client?.fullName}</option>)}
+                </select>
+              </Field>
+              <Field label="Telephone">
+                <input className={inputCls} value={callForm.telephone} onChange={(e) => setCallForm((f) => ({ ...f, telephone: e.target.value }))} />
+              </Field>
+              <Field label="Person spoken to">
+                <input className={inputCls} value={callForm.personSpokenTo} onChange={(e) => setCallForm((f) => ({ ...f, personSpokenTo: e.target.value }))} />
+              </Field>
+              <Field label="Purpose">
+                <input className={inputCls} value={callForm.purpose} onChange={(e) => setCallForm((f) => ({ ...f, purpose: e.target.value }))} />
+              </Field>
+              <Field label="Follow up at">
+                <input type="datetime-local" className={inputCls} value={callForm.followUpAt} onChange={(e) => setCallForm((f) => ({ ...f, followUpAt: e.target.value }))} />
+              </Field>
+              <div className="md:col-span-2">
+                <Field label="Notes">
+                  <textarea className={inputCls} rows={2} value={callForm.notes} onChange={(e) => setCallForm((f) => ({ ...f, notes: e.target.value }))} />
+                </Field>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={saving}
+              className={`${btnPrimary} mt-3`}
+              onClick={() =>
+                run(async () => {
+                  await api(`/platform/organizations/${id}/crm/calls`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      ...callForm,
+                      clientId: callForm.clientId || null,
+                      investigationId: callForm.investigationId || null,
+                      followUpAt: callForm.followUpAt || null,
+                    }),
+                  })
+                  setCallForm({
+                    direction: 'INCOMING',
+                    outcome: 'GENERAL_ENQUIRY',
+                    clientId: '',
+                    investigationId: '',
+                    telephone: '',
+                    personSpokenTo: '',
+                    purpose: '',
+                    notes: '',
+                    followUpAt: '',
+                  })
+                })
+              }
+            >
+              Save call
+            </button>
+          </Panel>
+
+          <Table
+            headers={['When', 'Dir', 'Client / case', 'Outcome', 'Handler', 'Notes']}
+            empty="No calls"
+            rows={calls.map((c) => [
+              new Date(c.contactedAt).toLocaleString('en-GB'),
+              label(c.direction),
+              `${c.client?.fullName || '—'} / ${c.investigation?.reference || '—'}`,
+              label(c.outcome),
+              c.handler ? `${c.handler.firstName} ${c.handler.lastName}` : '—',
+              c.notes || c.purpose || '—',
+            ])}
+          />
+        </div>
+      )}
+
+      {org && tab === 'files' && (
+        <div className="space-y-6">
+          <Panel title="Upload document">
+            <div className="grid md:grid-cols-2 gap-3">
+              <Field label="File *">
+                <input key={docInputKey} type="file" className={inputCls} onChange={(e) => setDocForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} />
+              </Field>
+              <Field label="Title">
+                <input className={inputCls} value={docForm.title} onChange={(e) => setDocForm((f) => ({ ...f, title: e.target.value }))} />
+              </Field>
+              <Field label="Client">
+                <select className={inputCls} value={docForm.clientId} onChange={(e) => setDocForm((f) => ({ ...f, clientId: e.target.value }))}>
+                  <option value="">Optional if case selected</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                </select>
+              </Field>
+              <Field label="Case">
+                <select className={inputCls} value={docForm.investigationId} onChange={(e) => setDocForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                  <option value="">Optional</option>
+                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference}</option>)}
+                </select>
+              </Field>
+            </div>
+            <button
+              type="button"
+              disabled={saving || !docForm.file}
+              className={`${btnPrimary} mt-3`}
+              onClick={() =>
+                run(async () => {
+                  const fd = new FormData()
+                  fd.append('file', docForm.file)
+                  if (docForm.title) fd.append('title', docForm.title)
+                  if (docForm.clientId) fd.append('clientId', docForm.clientId)
+                  if (docForm.investigationId) fd.append('investigationId', docForm.investigationId)
+                  await apiUpload(`/platform/organizations/${id}/crm/documents`, fd)
+                  setDocForm({ file: null, title: '', category: '', clientId: '', investigationId: '' })
+                  setDocInputKey((k) => k + 1)
+                })
+              }
+            >
+              Upload document
+            </button>
+          </Panel>
+
+          <Panel title="Upload evidence">
+            <div className="grid md:grid-cols-2 gap-3">
+              <Field label="File *">
+                <input key={evidenceInputKey} type="file" className={inputCls} onChange={(e) => setEvidenceForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} />
+              </Field>
+              <Field label="Case *">
+                <select className={inputCls} value={evidenceForm.investigationId} onChange={(e) => setEvidenceForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                  <option value="">Select case</option>
+                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference}</option>)}
+                </select>
+              </Field>
+              <Field label="Title">
+                <input className={inputCls} value={evidenceForm.title} onChange={(e) => setEvidenceForm((f) => ({ ...f, title: e.target.value }))} />
+              </Field>
+              <Field label="Notes">
+                <input className={inputCls} value={evidenceForm.notes} onChange={(e) => setEvidenceForm((f) => ({ ...f, notes: e.target.value }))} />
+              </Field>
+            </div>
+            <button
+              type="button"
+              disabled={saving || !evidenceForm.file || !evidenceForm.investigationId}
+              className={`${btnPrimary} mt-3`}
+              onClick={() =>
+                run(async () => {
+                  const fd = new FormData()
+                  fd.append('file', evidenceForm.file)
+                  fd.append('investigationId', evidenceForm.investigationId)
+                  if (evidenceForm.title) fd.append('title', evidenceForm.title)
+                  if (evidenceForm.notes) fd.append('notes', evidenceForm.notes)
+                  await apiUpload(`/platform/organizations/${id}/crm/evidence`, fd)
+                  setEvidenceForm({ file: null, title: '', notes: '', investigationId: '' })
+                  setEvidenceInputKey((k) => k + 1)
+                })
+              }
+            >
+              Upload evidence
+            </button>
+          </Panel>
+
+          <div>
+            <h3 className="font-semibold mb-2">Documents</h3>
+            <Table
+              headers={['Title', 'Client / case', 'Type', 'Uploaded', '']}
+              empty="No documents"
+              rows={documents.map((d) => [
+                d.title,
+                `${d.client?.fullName || '—'} / ${d.investigation?.reference || '—'}`,
+                d.mimeType || '—',
+                new Date(d.createdAt).toLocaleString('en-GB'),
+                <div key="a" className="inline-flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    className={btnSmall}
+                    onClick={() =>
+                      setPreview({
+                        path: `/platform/organizations/${id}/crm/documents/${d.id}/download`,
+                        title: d.title,
+                        filename: d.title,
+                      })
+                    }
+                  >
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    className={btnSmall}
+                    onClick={() => apiDownload(`/platform/organizations/${id}/crm/documents/${d.id}/download`, d.title)}
+                  >
+                    Download
+                  </button>
+                </div>,
+              ])}
+            />
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Evidence</h3>
+            <Table
+              headers={['Title', 'Case', 'Type', 'Uploaded', '']}
+              empty="No evidence"
+              rows={evidence.map((e) => [
+                e.title,
+                e.investigation?.reference || '—',
+                e.mimeType || '—',
+                new Date(e.createdAt).toLocaleString('en-GB'),
+                <div key="a" className="inline-flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    className={btnSmall}
+                    onClick={() =>
+                      setPreview({
+                        path: `/platform/organizations/${id}/crm/evidence/${e.id}/download`,
+                        title: e.title,
+                        filename: e.title,
+                      })
+                    }
+                  >
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    className={btnSmall}
+                    onClick={() => apiDownload(`/platform/organizations/${id}/crm/evidence/${e.id}/download`, e.title)}
+                  >
+                    Download
+                  </button>
+                </div>,
+              ])}
+            />
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Invoices</h3>
+            <Table
+              headers={['Invoice', 'Client / case', 'Amount', 'Status', '']}
+              empty="No invoices"
+              rows={invoices.map((i) => [
+                i.invoiceNumber,
+                `${i.client?.fullName || '—'} / ${i.investigation?.reference || '—'}`,
+                `£${Number(i.amount || 0).toFixed(2)}`,
+                label(i.paymentStatus || i.status || '—'),
+                i.pdfPath ? (
+                  <div key="a" className="inline-flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      className={btnSmall}
+                      onClick={() =>
+                        setPreview({
+                          path: `/platform/organizations/${id}/crm/invoices/${i.id}/download`,
+                          title: i.invoiceNumber,
+                          filename: `${i.invoiceNumber}.pdf`,
+                        })
+                      }
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      className={btnSmall}
+                      onClick={() =>
+                        apiDownload(`/platform/organizations/${id}/crm/invoices/${i.id}/download`, `${i.invoiceNumber}.pdf`)
+                      }
+                    >
+                      Download
+                    </button>
+                  </div>
+                ) : (
+                  '—'
+                ),
+              ])}
+            />
+          </div>
+        </div>
+      )}
+
       {org && tab === 'users' && (
         <Table
           headers={['Name', 'Email', 'Role', 'Last login', 'Status', '']}
@@ -868,6 +1293,14 @@ export default function PlatformCompanyDetail() {
           ])}
         />
       )}
+
+      <FilePreview
+        open={Boolean(preview)}
+        title={preview?.title}
+        path={preview?.path}
+        filename={preview?.filename}
+        onClose={() => setPreview(null)}
+      />
     </div>
   )
 }

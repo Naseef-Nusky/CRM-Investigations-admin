@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import MobileTabBar from './MobileTabBar'
 
 const NAV = [
   { id: 'all', label: 'All companies', to: '/', status: '', icon: 'grid' },
@@ -142,7 +143,10 @@ export default function Layout() {
   }
 
   return (
-    <div className="h-screen overflow-hidden flex bg-[var(--crm-bg)] text-[var(--crm-text)]">
+    <div
+      className="h-[100dvh] overflow-hidden flex bg-[var(--crm-bg)] text-[var(--crm-text)]"
+      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+    >
       <aside className="hidden md:flex h-full w-[260px] shrink-0 flex-col overflow-hidden text-slate-200 bg-[linear-gradient(180deg,#121821_0%,#1b2430_48%,#151c26_100%)] border-r border-black/20">
         <SidebarContent
           user={user}
@@ -155,38 +159,41 @@ export default function Layout() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
-        <header className="z-10 h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/90 backdrop-blur flex items-center gap-3 px-3 md:px-5">
-          <button
-            type="button"
-            className="md:hidden rounded-lg border border-[var(--crm-border)] px-2.5 py-1.5 text-sm"
-            onClick={() => setMobileNav((v) => !v)}
-          >
-            Menu
-          </button>
+        <header className="z-20 min-h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/95 backdrop-blur-md flex items-center gap-3 px-3 md:px-5">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--crm-muted)]">Platform admin</p>
-            <p className="text-sm font-semibold truncate">{breadcrumb(location.pathname)}</p>
+            <p className="text-[15px] md:text-sm font-semibold truncate">{breadcrumb(location.pathname)}</p>
           </div>
         </header>
 
         {mobileNav && (
-          <div className="md:hidden shrink-0 border-b border-black/20 bg-[#151c26] text-slate-200 flex flex-col max-h-[70vh] overflow-hidden">
-            <SidebarContent
-              user={user}
-              initials={initials}
-              activeStatus={activeStatus || ''}
-              onListPage={onListPage}
-              onNavigate={() => setMobileNav(false)}
-              onLogout={handleLogout}
+          <div className="md:hidden fixed inset-0 z-40">
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/40"
+              aria-label="Close navigation"
+              onClick={() => setMobileNav(false)}
             />
+            <div className="absolute inset-y-0 left-0 w-[min(18rem,88vw)] text-slate-200 bg-[linear-gradient(180deg,#121821_0%,#1b2430_48%,#151c26_100%)] shadow-xl overflow-hidden">
+              <SidebarContent
+                user={user}
+                initials={initials}
+                activeStatus={activeStatus || ''}
+                onListPage={onListPage}
+                onNavigate={() => setMobileNav(false)}
+                onLogout={handleLogout}
+              />
+            </div>
           </div>
         )}
 
-        <main className="flex-1 min-h-0 overflow-y-auto">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0">
           <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-5 md:py-6">
             <Outlet />
           </div>
         </main>
+
+        <MobileTabBar moreActive={mobileNav} onMore={() => setMobileNav(true)} />
       </div>
     </div>
   )

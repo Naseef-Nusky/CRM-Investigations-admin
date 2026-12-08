@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { Badge, btnSecondary, inputCls, label } from '../components/ui'
+import { Badge, Field, Panel, btnPrimary, btnSecondary, inputCls, label } from '../components/ui'
 
 const STATUS_TONE = {
   TRIAL: 'amber',
@@ -10,7 +10,42 @@ const STATUS_TONE = {
   CANCELLED: 'slate',
 }
 
+const emptyCreate = {
+  companyName: '',
+  slug: '',
+  status: 'TRIAL',
+  plan: 'trial',
+  trialEndsAt: '',
+  language: 'en-GB',
+  tradingName: '',
+  contactEmail: '',
+  phone: '',
+  website: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  postcode: '',
+  country: 'United Kingdom',
+  companyNumber: '',
+  vatNumber: '',
+  adminFirstName: '',
+  adminLastName: '',
+  adminEmail: '',
+  adminPhone: '',
+  adminPassword: '',
+}
+
+function slugify(value) {
+  return String(value || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+}
+
 export default function PlatformHome() {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [overview, setOverview] = useState(null)
   const [organizations, setOrganizations] = useState([])
@@ -18,6 +53,11 @@ export default function PlatformHome() {
   const [status, setStatus] = useState(searchParams.get('status') || '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [showCreate, setShowCreate] = useState(false)
+  const [createForm, setCreateForm] = useState(emptyCreate)
+  const [slugTouched, setSlugTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [createError, setCreateError] = useState('')
 
   async function fetchData(search, statusFilter) {
     setLoading(true)
@@ -54,6 +94,59 @@ export default function PlatformHome() {
     fetchData(nextQ, nextStatus)
   }, [searchParams])
 
+  useEffect(() => {
+    if (slugTouched) return
+    setCreateForm((f) => ({ ...f, slug: slugify(f.companyName) }))
+  }, [createForm.companyName, slugTouched])
+
+  function setCreate(key, value) {
+    setCreateForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  async function createCompany(e) {
+    e.preventDefault()
+    setCreateError('')
+    setSaving(true)
+    try {
+      const res = await api('/platform/organizations', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyName: createForm.companyName.trim(),
+          slug: createForm.slug.trim() || undefined,
+          status: createForm.status,
+          plan: createForm.plan,
+          trialEndsAt: createForm.trialEndsAt || null,
+          language: createForm.language,
+          tradingName: createForm.tradingName || null,
+          contactEmail: createForm.contactEmail || null,
+          phone: createForm.phone || null,
+          website: createForm.website || null,
+          addressLine1: createForm.addressLine1 || null,
+          addressLine2: createForm.addressLine2 || null,
+          city: createForm.city || null,
+          postcode: createForm.postcode || null,
+          country: createForm.country || null,
+          companyNumber: createForm.companyNumber || null,
+          vatNumber: createForm.vatNumber || null,
+          adminFirstName: createForm.adminFirstName.trim(),
+          adminLastName: createForm.adminLastName.trim(),
+          adminEmail: createForm.adminEmail.trim(),
+          adminPhone: createForm.adminPhone || null,
+          adminPassword: createForm.adminPassword,
+        }),
+      })
+      const orgId = res.data.organization.id
+      setShowCreate(false)
+      setCreateForm(emptyCreate)
+      setSlugTouched(false)
+      navigate(`/companies/${orgId}`)
+    } catch (err) {
+      setCreateError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const cards = overview
     ? [
         { label: 'Companies', value: overview.organizations.total },
@@ -68,14 +161,184 @@ export default function PlatformHome() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold text-slate-900">Companies</h2>
-        <p className="text-sm text-slate-600 mt-1">
-          Manage every investigation company on Investigators CRM
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold text-slate-900">Companies</h2>
+          <p className="text-sm text-slate-600 mt-1">
+            Add companies and manage every investigation company on Investigators CRM
+          </p>
+        </div>
+        <button
+          type="button"
+          className={btnPrimary}
+          onClick={() => {
+            setShowCreate((v) => !v)
+            setCreateError('')
+          }}
+        >
+          {showCreate ? 'Close' : 'Add company'}
+        </button>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {showCreate && (
+        <Panel title="Add company">
+          <form onSubmit={createCompany} className="space-y-5">
+            <div>
+              <h4 className="text-sm font-medium text-slate-900 mb-2">Company details</h4>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Field label="Company name *">
+                  <input
+                    className={inputCls}
+                    required
+                    value={createForm.companyName}
+                    onChange={(e) => setCreate('companyName', e.target.value)}
+                  />
+                </Field>
+                <Field label="Subdomain slug *">
+                  <input
+                    className={inputCls}
+                    required
+                    value={createForm.slug}
+                    onChange={(e) => {
+                      setSlugTouched(true)
+                      setCreate('slug', slugify(e.target.value))
+                    }}
+                  />
+                </Field>
+                <Field label="Trading name">
+                  <input className={inputCls} value={createForm.tradingName} onChange={(e) => setCreate('tradingName', e.target.value)} />
+                </Field>
+                <Field label="Language">
+                  <select className={inputCls} value={createForm.language} onChange={(e) => setCreate('language', e.target.value)}>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="en-US">English (US)</option>
+                  </select>
+                </Field>
+                <Field label="Status">
+                  <select className={inputCls} value={createForm.status} onChange={(e) => setCreate('status', e.target.value)}>
+                    <option value="TRIAL">Trial</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="SUSPENDED">Suspended</option>
+                    <option value="CANCELLED">Cancelled</option>
+                  </select>
+                </Field>
+                <Field label="Plan">
+                  <input className={inputCls} value={createForm.plan} onChange={(e) => setCreate('plan', e.target.value)} />
+                </Field>
+                <Field label="Trial end date">
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={createForm.trialEndsAt}
+                    onChange={(e) => setCreate('trialEndsAt', e.target.value)}
+                  />
+                </Field>
+                <Field label="Company email">
+                  <input
+                    type="email"
+                    className={inputCls}
+                    value={createForm.contactEmail}
+                    onChange={(e) => setCreate('contactEmail', e.target.value)}
+                  />
+                </Field>
+                <Field label="Phone">
+                  <input className={inputCls} value={createForm.phone} onChange={(e) => setCreate('phone', e.target.value)} />
+                </Field>
+                <Field label="Website">
+                  <input className={inputCls} value={createForm.website} onChange={(e) => setCreate('website', e.target.value)} />
+                </Field>
+                <Field label="Company number">
+                  <input className={inputCls} value={createForm.companyNumber} onChange={(e) => setCreate('companyNumber', e.target.value)} />
+                </Field>
+                <Field label="VAT number">
+                  <input className={inputCls} value={createForm.vatNumber} onChange={(e) => setCreate('vatNumber', e.target.value)} />
+                </Field>
+                <Field label="Address line 1" className="md:col-span-2">
+                  <input className={inputCls} value={createForm.addressLine1} onChange={(e) => setCreate('addressLine1', e.target.value)} />
+                </Field>
+                <Field label="Address line 2" className="md:col-span-2">
+                  <input className={inputCls} value={createForm.addressLine2} onChange={(e) => setCreate('addressLine2', e.target.value)} />
+                </Field>
+                <Field label="City">
+                  <input className={inputCls} value={createForm.city} onChange={(e) => setCreate('city', e.target.value)} />
+                </Field>
+                <Field label="Postcode">
+                  <input className={inputCls} value={createForm.postcode} onChange={(e) => setCreate('postcode', e.target.value)} />
+                </Field>
+                <Field label="Country">
+                  <input className={inputCls} value={createForm.country} onChange={(e) => setCreate('country', e.target.value)} />
+                </Field>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-medium text-slate-900 mb-2">Company admin login</h4>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Field label="First name *">
+                  <input
+                    className={inputCls}
+                    required
+                    value={createForm.adminFirstName}
+                    onChange={(e) => setCreate('adminFirstName', e.target.value)}
+                  />
+                </Field>
+                <Field label="Last name *">
+                  <input
+                    className={inputCls}
+                    required
+                    value={createForm.adminLastName}
+                    onChange={(e) => setCreate('adminLastName', e.target.value)}
+                  />
+                </Field>
+                <Field label="Admin email *">
+                  <input
+                    type="email"
+                    className={inputCls}
+                    required
+                    value={createForm.adminEmail}
+                    onChange={(e) => setCreate('adminEmail', e.target.value)}
+                  />
+                </Field>
+                <Field label="Admin phone">
+                  <input className={inputCls} value={createForm.adminPhone} onChange={(e) => setCreate('adminPhone', e.target.value)} />
+                </Field>
+                <Field label="Temporary password *" className="md:col-span-2">
+                  <input
+                    type="password"
+                    className={inputCls}
+                    required
+                    minLength={12}
+                    value={createForm.adminPassword}
+                    onChange={(e) => setCreate('adminPassword', e.target.value)}
+                    placeholder="12+ chars, upper, lower, number, symbol"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {createError && <p className="text-sm text-red-600">{createError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={saving} className={btnPrimary}>
+                {saving ? 'Creating…' : 'Create company'}
+              </button>
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() => {
+                  setShowCreate(false)
+                  setCreateForm(emptyCreate)
+                  setSlugTouched(false)
+                  setCreateError('')
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Panel>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
         {cards.map((c) => (
@@ -86,8 +349,8 @@ export default function PlatformHome() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[16rem] flex-1">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
+        <div className="w-full sm:min-w-[16rem] sm:flex-1">
           <label className="text-xs text-slate-600">Search companies</label>
           <input
             className={inputCls}
@@ -99,7 +362,7 @@ export default function PlatformHome() {
             }}
           />
         </div>
-        <div>
+        <div className="w-full sm:w-auto">
           <label className="text-xs text-slate-600">Status</label>
           <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All</option>
@@ -109,7 +372,7 @@ export default function PlatformHome() {
             <option value="CANCELLED">Cancelled</option>
           </select>
         </div>
-        <button type="button" className={btnSecondary} onClick={() => applyFilters()}>
+        <button type="button" className={`${btnSecondary} w-full sm:w-auto`} onClick={() => applyFilters()}>
           Filter
         </button>
       </div>
