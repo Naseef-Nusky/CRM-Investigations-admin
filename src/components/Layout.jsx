@@ -1,28 +1,45 @@
 import { useMemo, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-const MODULES = [
-  {
-    id: 'dashboard',
-    label: 'Platform',
-    to: '/',
-    end: true,
-    lists: [
-      { label: 'All companies', to: '/' },
-      { label: 'Trials', to: '/?status=TRIAL' },
-      { label: 'Active', to: '/?status=ACTIVE' },
-      { label: 'Suspended', to: '/?status=SUSPENDED' },
-    ],
-  },
+const NAV = [
+  { id: 'all', label: 'All companies', to: '/', status: '', icon: 'grid' },
+  { id: 'trial', label: 'Trials', to: '/?status=TRIAL', status: 'TRIAL', icon: 'clock' },
+  { id: 'active', label: 'Active', to: '/?status=ACTIVE', status: 'ACTIVE', icon: 'check' },
+  { id: 'suspended', label: 'Suspended', to: '/?status=SUSPENDED', status: 'SUSPENDED', icon: 'pause' },
 ]
 
-function Icon() {
-  return (
-    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4 13h7V4H4v9zm9 7h7V4h-7v16zM4 20h7v-5H4v5z" />
-    </svg>
-  )
+function NavIcon({ name }) {
+  const common = 'w-[18px] h-[18px] shrink-0'
+  switch (name) {
+    case 'clock':
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 8v4l2.5 1.5" />
+        </svg>
+      )
+    case 'check':
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M8.5 12.5l2.2 2.2 4.8-5" />
+        </svg>
+      )
+    case 'pause':
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M10 9v6M14 9v6" />
+        </svg>
+      )
+    default:
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z" />
+        </svg>
+      )
+  }
 }
 
 function breadcrumb(pathname) {
@@ -34,12 +51,90 @@ function breadcrumb(pathname) {
     .join(' › ')
 }
 
+function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, onLogout }) {
+  return (
+    <>
+      <div className="px-4 pt-5 pb-4 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[var(--crm-accent)] to-[#006f88] text-white text-sm font-bold flex items-center justify-center shadow-[0_8px_20px_rgba(0,163,196,0.28)]">
+            IC
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--crm-accent)]">Platform</p>
+            <p className="text-sm font-semibold text-white truncate">Investigators CRM</p>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-slate-500 leading-relaxed">
+          Internal ops — manage every investigation company.
+        </p>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <p className="px-3 mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">Companies</p>
+        {NAV.map((item) => {
+          const selected =
+            onListPage &&
+            ((item.status === '' && !activeStatus) || item.status === activeStatus)
+
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              onClick={onNavigate}
+              className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                selected
+                  ? 'bg-[rgba(0,163,196,0.16)] text-white shadow-[inset_3px_0_0_0_var(--crm-accent)]'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+              }`}
+            >
+              <span className={selected ? 'text-[var(--crm-accent)]' : 'text-slate-500 group-hover:text-slate-300'}>
+                <NavIcon name={item.icon} />
+              </span>
+              <span className="font-medium">{item.label}</span>
+            </Link>
+          )
+        })}
+      </nav>
+
+      <div className="mt-auto border-t border-white/[0.08] p-4">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-full bg-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-slate-100 truncate">
+              {user?.firstName} {user?.lastName}
+            </p>
+            <p className="text-[11px] text-slate-500 truncate">Platform admin</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="mt-3 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+        >
+          Sign out
+        </button>
+      </div>
+    </>
+  )
+}
+
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
   const [mobileNav, setMobileNav] = useState(false)
-  const active = useMemo(() => MODULES[0], [])
+
+  const onListPage = location.pathname === '/'
+  const activeStatus = onListPage ? searchParams.get('status') || '' : null
+
+  const initials = useMemo(() => {
+    const a = (user?.firstName || '').charAt(0)
+    const b = (user?.lastName || '').charAt(0)
+    return `${a}${b}`.toUpperCase() || 'P'
+  }, [user])
 
   async function handleLogout() {
     await logout()
@@ -48,105 +143,42 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex bg-[var(--crm-bg)] text-[var(--crm-text)]">
-      <aside className="hidden md:flex w-16 shrink-0 flex-col bg-[var(--crm-rail)] text-slate-200">
-        <div className="h-14 flex items-center justify-center border-b border-white/10">
-          <span className="h-8 w-8 rounded-full bg-[var(--crm-accent)] text-[var(--crm-rail)] text-xs font-bold flex items-center justify-center">
-            P
-          </span>
-        </div>
-        <nav className="flex-1 py-2 space-y-1 overflow-y-auto">
-          {MODULES.map((m) => (
-            <NavLink
-              key={m.id}
-              to={m.to}
-              end={m.end}
-              title={m.label}
-              className={({ isActive }) =>
-                `mx-1.5 flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[10px] leading-tight ${
-                  isActive
-                    ? 'bg-[var(--crm-accent)] text-[var(--crm-rail)] font-semibold'
-                    : 'text-slate-300 hover:bg-[var(--crm-rail-hover)] hover:text-white'
-                }`
-              }
-            >
-              <Icon />
-              <span className="truncate max-w-full px-0.5 text-center">{m.label}</span>
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-
-      <aside className="hidden lg:flex w-56 shrink-0 flex-col border-r border-[var(--crm-border)] bg-white">
-        <div className="px-4 py-4 border-b border-[var(--crm-border)]">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--crm-muted)]">Platform admin</p>
-          <h1 className="text-base font-semibold mt-1">All companies</h1>
-        </div>
-        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
-          {(active?.lists || []).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `block rounded px-3 py-2 text-sm ${
-                  isActive
-                    ? 'bg-[#e6f7fb] text-[var(--crm-accent-strong)] font-medium'
-                    : 'text-[var(--crm-muted)] hover:bg-[var(--crm-bg)] hover:text-[var(--crm-text)]'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="border-t border-[var(--crm-border)] px-4 py-3 text-sm">
-          <p className="font-medium truncate">
-            {user?.firstName} {user?.lastName}
-          </p>
-          <p className="text-xs text-[var(--crm-muted)] mt-0.5">Platform admin</p>
-          <button type="button" onClick={handleLogout} className="mt-2 text-xs text-[var(--crm-accent-strong)] underline">
-            Sign out
-          </button>
-        </div>
+      <aside className="hidden md:flex w-[260px] shrink-0 flex-col text-slate-200 bg-[linear-gradient(180deg,#121821_0%,#1b2430_48%,#151c26_100%)] border-r border-black/20">
+        <SidebarContent
+          user={user}
+          initials={initials}
+          activeStatus={activeStatus || ''}
+          onListPage={onListPage}
+          onNavigate={() => {}}
+          onLogout={handleLogout}
+        />
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 shrink-0 border-b border-[var(--crm-border)] bg-white flex items-center gap-3 px-3 md:px-4">
+        <header className="h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/90 backdrop-blur flex items-center gap-3 px-3 md:px-5">
           <button
             type="button"
-            className="md:hidden rounded border border-[var(--crm-border)] px-2.5 py-1.5 text-sm"
+            className="md:hidden rounded-lg border border-[var(--crm-border)] px-2.5 py-1.5 text-sm"
             onClick={() => setMobileNav((v) => !v)}
           >
             Menu
           </button>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-[var(--crm-muted)] truncate">Platform › {breadcrumb(location.pathname)}</p>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--crm-muted)]">Platform admin</p>
+            <p className="text-sm font-semibold truncate">{breadcrumb(location.pathname)}</p>
           </div>
         </header>
 
         {mobileNav && (
-          <div className="md:hidden border-b border-[var(--crm-border)] bg-white px-3 py-3 space-y-1">
-            {MODULES.map((m) => (
-              <NavLink
-                key={m.id}
-                to={m.to}
-                end={m.end}
-                onClick={() => setMobileNav(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 rounded px-3 py-2 text-sm ${
-                    isActive ? 'bg-[#e6f7fb] text-[var(--crm-accent-strong)]' : 'text-[var(--crm-text)]'
-                  }`}
-                >
-                <Icon />
-                {m.label}
-              </NavLink>
-            ))}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="block w-full text-left px-3 py-2 text-sm text-[var(--crm-accent-strong)]"
-            >
-              Sign out
-            </button>
+          <div className="md:hidden border-b border-black/20 bg-[#151c26] text-slate-200 flex flex-col min-h-[360px]">
+            <SidebarContent
+              user={user}
+              initials={initials}
+              activeStatus={activeStatus || ''}
+              onListPage={onListPage}
+              onNavigate={() => setMobileNav(false)}
+              onLogout={handleLogout}
+            />
           </div>
         )}
 
