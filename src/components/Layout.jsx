@@ -53,8 +53,8 @@ function breadcrumb(pathname) {
 
 function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, onLogout }) {
   return (
-    <>
-      <div className="px-4 pt-5 pb-4 border-b border-white/[0.08]">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 px-4 pt-5 pb-4 border-b border-white/[0.08]">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[var(--crm-accent)] to-[#006f88] text-white text-sm font-bold flex items-center justify-center shadow-[0_8px_20px_rgba(0,163,196,0.28)]">
             IC
@@ -69,7 +69,7 @@ function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, 
         </p>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4 space-y-1">
         <p className="px-3 mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">Companies</p>
         {NAV.map((item) => {
           const selected =
@@ -96,7 +96,7 @@ function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, 
         })}
       </nav>
 
-      <div className="mt-auto border-t border-white/[0.08] p-4">
+      <div className="shrink-0 sticky bottom-0 border-t border-white/[0.08] bg-[#151c26]/95 backdrop-blur p-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-full bg-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center">
             {initials}
@@ -116,7 +116,7 @@ function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, 
           Sign out
         </button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -142,8 +142,8 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[var(--crm-bg)] text-[var(--crm-text)]">
-      <aside className="hidden md:flex w-[260px] shrink-0 flex-col text-slate-200 bg-[linear-gradient(180deg,#121821_0%,#1b2430_48%,#151c26_100%)] border-r border-black/20">
+    <div className="h-screen overflow-hidden flex bg-[var(--crm-bg)] text-[var(--crm-text)]">
+      <aside className="hidden md:flex h-full w-[260px] shrink-0 flex-col overflow-hidden text-slate-200 bg-[linear-gradient(180deg,#121821_0%,#1b2430_48%,#151c26_100%)] border-r border-black/20">
         <SidebarContent
           user={user}
           initials={initials}
@@ -154,8 +154,8 @@ export default function Layout() {
         />
       </aside>
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/90 backdrop-blur flex items-center gap-3 px-3 md:px-5">
+      <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
+        <header className="z-10 h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/90 backdrop-blur flex items-center gap-3 px-3 md:px-5">
           <button
             type="button"
             className="md:hidden rounded-lg border border-[var(--crm-border)] px-2.5 py-1.5 text-sm"
@@ -170,7 +170,7 @@ export default function Layout() {
         </header>
 
         {mobileNav && (
-          <div className="md:hidden border-b border-black/20 bg-[#151c26] text-slate-200 flex flex-col min-h-[360px]">
+          <div className="md:hidden shrink-0 border-b border-black/20 bg-[#151c26] text-slate-200 flex flex-col max-h-[70vh] overflow-hidden">
             <SidebarContent
               user={user}
               initials={initials}
@@ -182,7 +182,7 @@ export default function Layout() {
           </div>
         )}
 
-        <main className="flex-1 overflow-auto">
+        <main className="flex-1 min-h-0 overflow-y-auto">
           <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-5 md:py-6">
             <Outlet />
           </div>
