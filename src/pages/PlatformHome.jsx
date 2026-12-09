@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { Badge, Btn, Field, Modal, SearchInput, inputCls, label } from '../components/ui'
+import { Badge, Btn, Field, Modal, PasswordInput, SearchInput, inputCls, label } from '../components/ui'
 
 const STATUS_TONE = {
   TRIAL: 'amber',
@@ -326,8 +326,7 @@ export default function PlatformHome() {
                   <input className={inputCls} value={createForm.adminPhone} onChange={(e) => setCreate('adminPhone', e.target.value)} />
                 </Field>
                 <Field label="Temporary password *" className="md:col-span-2">
-                  <input
-                    type="password"
+                  <PasswordInput
                     className={inputCls}
                     required
                     minLength={12}

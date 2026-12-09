@@ -9,6 +9,7 @@ import {
   EmailLink,
   Loading,
   Modal,
+  PasswordInput,
   PhoneLink,
   btnDanger,
   btnPrimary,
@@ -390,7 +391,7 @@ export default function PlatformCompanyDetail() {
                 <input className={inputCls} value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} />
               </Field>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={saving}
@@ -450,14 +451,22 @@ export default function PlatformCompanyDetail() {
               >
                 Suspend
               </button>
-              <div className="flex items-end gap-2">
-                <Field label="Extend trial (days)">
-                  <input type="number" min={1} max={365} className={inputCls} value={extendDays} onChange={(e) => setExtendDays(Number(e.target.value) || 30)} />
-                </Field>
+              <div className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-2">
+                <label className="flex items-center gap-1.5 text-sm text-slate-600 whitespace-nowrap">
+                  <span>Trial days</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    className="h-7 w-16 rounded border border-slate-200 px-2 text-sm"
+                    value={extendDays}
+                    onChange={(e) => setExtendDays(Number(e.target.value) || 30)}
+                  />
+                </label>
                 <button
                   type="button"
                   disabled={saving}
-                  className={btnSecondary}
+                  className="inline-flex h-7 items-center rounded bg-slate-100 px-2.5 text-sm text-slate-700 hover:bg-slate-200 disabled:opacity-60"
                   onClick={() =>
                     run(() =>
                       api(`/platform/organizations/${id}/extend-trial`, {
@@ -939,7 +948,20 @@ export default function PlatformCompanyDetail() {
               <span key="sum" className="max-w-xs truncate block">{e.summary}</span>,
               <Badge key="st" status={e.status} />,
               new Date(e.createdAt).toLocaleDateString('en-GB'),
-              <button key="ed" type="button" className={btnSecondary} onClick={() => setEditEnquiry({ ...e })}>Edit</button>,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button type="button" className={btnSecondary} onClick={() => setEditEnquiry({ ...e })}>Edit</button>
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={saving}
+                  onClick={() => {
+                    if (!window.confirm(`Delete enquiry for ${e.client?.fullName || 'client'}? Linked quotations will also be removed.`)) return
+                    run(() => api(`/platform/organizations/${id}/crm/enquiries/${e.id}`, { method: 'DELETE' }))
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
             ])}
           />
 
@@ -1228,7 +1250,20 @@ export default function PlatformCompanyDetail() {
               q.service?.name || '—',
               q.amount != null ? `£${q.amount}` : '—',
               <Badge key="s" status={q.status || 'ISSUED'} />,
-              <button key="e" type="button" className={btnSecondary} onClick={() => setEditQuote({ ...q })}>Edit</button>,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button type="button" className={btnSecondary} onClick={() => setEditQuote({ ...q })}>Edit</button>
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={saving}
+                  onClick={() => {
+                    if (!window.confirm('Delete this quotation?')) return
+                    run(() => api(`/platform/organizations/${id}/crm/quotations/${q.id}`, { method: 'DELETE' }))
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
             ])}
           />
 
@@ -1473,7 +1508,7 @@ export default function PlatformCompanyDetail() {
           </Modal>
 
           <Table
-            headers={['When', 'Dir', 'Client / case', 'Outcome', 'Handler', 'Notes']}
+            headers={['When', 'Dir', 'Client / case', 'Outcome', 'Handler', 'Notes', '']}
             empty="No calls"
             rows={calls.map((c) => [
               new Date(c.contactedAt).toLocaleString('en-GB'),
@@ -1482,6 +1517,18 @@ export default function PlatformCompanyDetail() {
               label(c.outcome),
               c.handler ? `${c.handler.firstName} ${c.handler.lastName}` : '—',
               c.notes || c.purpose || '—',
+              <button
+                key="del"
+                type="button"
+                className={btnDanger}
+                disabled={saving}
+                onClick={() => {
+                  if (!window.confirm('Delete this call log entry?')) return
+                  run(() => api(`/platform/organizations/${id}/crm/calls/${c.id}`, { method: 'DELETE' }))
+                }}
+              >
+                Delete
+              </button>,
             ])}
           />
         </div>
@@ -1884,8 +1931,7 @@ export default function PlatformCompanyDetail() {
                 </select>
               </Field>
               <Field label="Password * (min 12 characters)">
-                <input
-                  type="password"
+                <PasswordInput
                   className={inputCls}
                   value={userForm.password}
                   onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}

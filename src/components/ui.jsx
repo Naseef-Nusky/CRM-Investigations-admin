@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom'
 export const inputCls =
   'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400'
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--crm-accent)] text-white px-4 py-2 text-sm disabled:opacity-60 hover:bg-[var(--crm-accent-strong)]'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[var(--crm-accent)] text-white px-4 text-sm disabled:opacity-60 hover:bg-[var(--crm-accent-strong)]'
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60'
 export const btnSmall =
   'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60'
 export const btnDanger =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-60'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white px-4 text-sm text-red-700 hover:bg-red-50 disabled:opacity-60'
 
 export const CASE_STATUSES = [
   'NEW_ENQUIRY',
@@ -285,6 +285,19 @@ export function FieldIcon({ name, className = 'w-4 h-4' }) {
           <path d="M12 16V6M8 10l4-4 4 4M5 18h14" />
         </svg>
       )
+    case 'eye':
+      return (
+        <svg {...props}>
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      )
+    case 'eyeOff':
+      return (
+        <svg {...props}>
+          <path d="M3 3l18 18M10.6 10.6A3 3 0 0012 15a3 3 0 002.4-4.4M9.9 5.2A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.3 17.3 0 01-3.4 4.3M6.1 6.1A17.4 17.4 0 002 12s3.5 7 10 7a10.6 10.6 0 004.4-.9" />
+        </svg>
+      )
     default:
       return (
         <svg {...props}>
@@ -349,6 +362,24 @@ export function Field({ label: text, children, className = '' }) {
       <span className="text-slate-600">{text}</span>
       {children}
     </label>
+  )
+}
+
+export function PasswordInput({ className = inputCls, ...rest }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <input type={visible ? 'text' : 'password'} className={`${className} pr-10`} {...rest} />
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={() => setVisible((v) => !v)}
+        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+      >
+        <FieldIcon name={visible ? 'eyeOff' : 'eye'} className="w-4 h-4" />
+      </button>
+    </div>
   )
 }
 
