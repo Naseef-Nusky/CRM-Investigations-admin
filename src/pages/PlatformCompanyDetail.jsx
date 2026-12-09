@@ -186,6 +186,22 @@ export default function PlatformCompanyDetail() {
   const [preview, setPreview] = useState(null)
   const [docInputKey, setDocInputKey] = useState(0)
   const [evidenceInputKey, setEvidenceInputKey] = useState(0)
+  const [userForm, setUserForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    role: 'OFFICE_ADMIN',
+    password: '',
+  })
+  const emptyUserForm = {
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    role: 'OFFICE_ADMIN',
+    password: '',
+  }
 
   const clients = crm?.clients || []
   const cases = crm?.cases || []
@@ -1067,7 +1083,24 @@ export default function PlatformCompanyDetail() {
               p.amount != null ? `£${p.amount}` : '—',
               <Badge key="s" status={p.status} />,
               new Date(p.createdAt).toLocaleDateString('en-GB'),
-              <button key="e" type="button" className={btnSecondary} onClick={() => setEditPayment({ ...p })}>Edit</button>,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button type="button" className={btnSecondary} onClick={() => setEditPayment({ ...p })}>
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={saving}
+                  onClick={() => {
+                    if (!window.confirm('Delete this payment?')) return
+                    run(() =>
+                      api(`/platform/organizations/${id}/crm/payments/${p.id}`, { method: 'DELETE' })
+                    )
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
             ])}
           />
 
@@ -1258,83 +1291,186 @@ export default function PlatformCompanyDetail() {
 
       {org && tab === 'calls' && (
         <div className="space-y-4">
-          <Panel title="Log call">
+          <div className="flex justify-end">
+            <Btn icon="plus" onClick={() => setCreateModal('call')}>
+              Log call
+            </Btn>
+          </div>
+
+          <Modal
+            open={createModal === 'call'}
+            onClose={() => {
+              if (saving) return
+              setCreateModal(null)
+              setCallForm({
+                direction: 'INCOMING',
+                outcome: 'GENERAL_ENQUIRY',
+                clientId: '',
+                investigationId: '',
+                telephone: '',
+                personSpokenTo: '',
+                purpose: '',
+                notes: '',
+                followUpAt: '',
+              })
+              setError('')
+            }}
+            title="Log call"
+            size="lg"
+            footer={
+              <>
+                <Btn
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    setCreateModal(null)
+                    setCallForm({
+                      direction: 'INCOMING',
+                      outcome: 'GENERAL_ENQUIRY',
+                      clientId: '',
+                      investigationId: '',
+                      telephone: '',
+                      personSpokenTo: '',
+                      purpose: '',
+                      notes: '',
+                      followUpAt: '',
+                    })
+                  }}
+                >
+                  Cancel
+                </Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/calls`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          ...callForm,
+                          clientId: callForm.clientId || null,
+                          investigationId: callForm.investigationId || null,
+                          followUpAt: callForm.followUpAt || null,
+                        }),
+                      })
+                      setCallForm({
+                        direction: 'INCOMING',
+                        outcome: 'GENERAL_ENQUIRY',
+                        clientId: '',
+                        investigationId: '',
+                        telephone: '',
+                        personSpokenTo: '',
+                        purpose: '',
+                        notes: '',
+                        followUpAt: '',
+                      })
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Save call
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="Direction">
-                <select className={inputCls} value={callForm.direction} onChange={(e) => setCallForm((f) => ({ ...f, direction: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={callForm.direction}
+                  onChange={(e) => setCallForm((f) => ({ ...f, direction: e.target.value }))}
+                >
                   <option value="INCOMING">Incoming</option>
                   <option value="OUTGOING">Outgoing</option>
                 </select>
               </Field>
               <Field label="Outcome">
-                <select className={inputCls} value={callForm.outcome} onChange={(e) => setCallForm((f) => ({ ...f, outcome: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={callForm.outcome}
+                  onChange={(e) => setCallForm((f) => ({ ...f, outcome: e.target.value }))}
+                >
                   {CALL_OUTCOMES.map((o) => (
-                    <option key={o} value={o}>{label(o)}</option>
+                    <option key={o} value={o}>
+                      {label(o)}
+                    </option>
                   ))}
                 </select>
               </Field>
               <Field label="Client">
-                <select className={inputCls} value={callForm.clientId} onChange={(e) => setCallForm((f) => ({ ...f, clientId: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={callForm.clientId}
+                  onChange={(e) => setCallForm((f) => ({ ...f, clientId: e.target.value }))}
+                >
                   <option value="">Optional</option>
-                  {clients.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.fullName}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Case">
-                <select className={inputCls} value={callForm.investigationId} onChange={(e) => setCallForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={callForm.investigationId}
+                  onChange={(e) => setCallForm((f) => ({ ...f, investigationId: e.target.value }))}
+                >
                   <option value="">Optional</option>
-                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference} · {c.client?.fullName}</option>)}
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.reference} · {c.client?.fullName}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Telephone">
-                <input className={inputCls} value={callForm.telephone} onChange={(e) => setCallForm((f) => ({ ...f, telephone: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={callForm.telephone}
+                  onChange={(e) => setCallForm((f) => ({ ...f, telephone: e.target.value }))}
+                  placeholder="07xxx xxxxxx"
+                />
               </Field>
               <Field label="Person spoken to">
-                <input className={inputCls} value={callForm.personSpokenTo} onChange={(e) => setCallForm((f) => ({ ...f, personSpokenTo: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={callForm.personSpokenTo}
+                  onChange={(e) => setCallForm((f) => ({ ...f, personSpokenTo: e.target.value }))}
+                  placeholder="Name"
+                />
               </Field>
               <Field label="Purpose">
-                <input className={inputCls} value={callForm.purpose} onChange={(e) => setCallForm((f) => ({ ...f, purpose: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={callForm.purpose}
+                  onChange={(e) => setCallForm((f) => ({ ...f, purpose: e.target.value }))}
+                  placeholder="Reason for call"
+                />
               </Field>
               <Field label="Follow up at">
-                <input type="datetime-local" className={inputCls} value={callForm.followUpAt} onChange={(e) => setCallForm((f) => ({ ...f, followUpAt: e.target.value }))} />
+                <input
+                  type="datetime-local"
+                  className={inputCls}
+                  value={callForm.followUpAt}
+                  onChange={(e) => setCallForm((f) => ({ ...f, followUpAt: e.target.value }))}
+                />
               </Field>
               <div className="md:col-span-2">
                 <Field label="Notes">
-                  <textarea className={inputCls} rows={2} value={callForm.notes} onChange={(e) => setCallForm((f) => ({ ...f, notes: e.target.value }))} />
+                  <textarea
+                    className={inputCls}
+                    rows={2}
+                    value={callForm.notes}
+                    onChange={(e) => setCallForm((f) => ({ ...f, notes: e.target.value }))}
+                    placeholder="Call notes…"
+                  />
                 </Field>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/calls`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      ...callForm,
-                      clientId: callForm.clientId || null,
-                      investigationId: callForm.investigationId || null,
-                      followUpAt: callForm.followUpAt || null,
-                    }),
-                  })
-                  setCallForm({
-                    direction: 'INCOMING',
-                    outcome: 'GENERAL_ENQUIRY',
-                    clientId: '',
-                    investigationId: '',
-                    telephone: '',
-                    personSpokenTo: '',
-                    purpose: '',
-                    notes: '',
-                    followUpAt: '',
-                  })
-                })
-              }
-            >
-              Save call
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['When', 'Dir', 'Client / case', 'Outcome', 'Handler', 'Notes']}
@@ -1353,86 +1489,195 @@ export default function PlatformCompanyDetail() {
 
       {org && tab === 'files' && (
         <div className="space-y-6">
-          <Panel title="Upload document">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Btn icon="plus" onClick={() => setCreateModal('document')}>
+              Upload document
+            </Btn>
+            <Btn icon="plus" onClick={() => setCreateModal('evidence')}>
+              Upload evidence
+            </Btn>
+          </div>
+
+          <Modal
+            open={createModal === 'document'}
+            onClose={() => {
+              if (saving) return
+              setCreateModal(null)
+              setDocForm({ file: null, title: '', category: '', clientId: '', investigationId: '' })
+              setDocInputKey((k) => k + 1)
+              setError('')
+            }}
+            title="Upload document"
+            size="lg"
+            footer={
+              <>
+                <Btn
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    setCreateModal(null)
+                    setDocForm({ file: null, title: '', category: '', clientId: '', investigationId: '' })
+                    setDocInputKey((k) => k + 1)
+                  }}
+                >
+                  Cancel
+                </Btn>
+                <Btn
+                  icon="upload"
+                  loading={saving}
+                  disabled={saving || !docForm.file}
+                  onClick={() =>
+                    run(async () => {
+                      const fd = new FormData()
+                      fd.append('file', docForm.file)
+                      if (docForm.title) fd.append('title', docForm.title)
+                      if (docForm.clientId) fd.append('clientId', docForm.clientId)
+                      if (docForm.investigationId) fd.append('investigationId', docForm.investigationId)
+                      await apiUpload(`/platform/organizations/${id}/crm/documents`, fd)
+                      setDocForm({ file: null, title: '', category: '', clientId: '', investigationId: '' })
+                      setDocInputKey((k) => k + 1)
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  {saving ? 'Uploading…' : 'Upload'}
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="File *">
-                <input key={docInputKey} type="file" className={inputCls} onChange={(e) => setDocForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} />
+                <input
+                  key={docInputKey}
+                  type="file"
+                  className={inputCls}
+                  onChange={(e) => setDocForm((f) => ({ ...f, file: e.target.files?.[0] || null }))}
+                />
               </Field>
               <Field label="Title">
-                <input className={inputCls} value={docForm.title} onChange={(e) => setDocForm((f) => ({ ...f, title: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={docForm.title}
+                  onChange={(e) => setDocForm((f) => ({ ...f, title: e.target.value }))}
+                />
               </Field>
               <Field label="Client">
-                <select className={inputCls} value={docForm.clientId} onChange={(e) => setDocForm((f) => ({ ...f, clientId: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={docForm.clientId}
+                  onChange={(e) => setDocForm((f) => ({ ...f, clientId: e.target.value }))}
+                >
                   <option value="">Optional if case selected</option>
-                  {clients.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.fullName}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Case">
-                <select className={inputCls} value={docForm.investigationId} onChange={(e) => setDocForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={docForm.investigationId}
+                  onChange={(e) => setDocForm((f) => ({ ...f, investigationId: e.target.value }))}
+                >
                   <option value="">Optional</option>
-                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference}</option>)}
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.reference}
+                    </option>
+                  ))}
                 </select>
               </Field>
             </div>
-            <button
-              type="button"
-              disabled={saving || !docForm.file}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  const fd = new FormData()
-                  fd.append('file', docForm.file)
-                  if (docForm.title) fd.append('title', docForm.title)
-                  if (docForm.clientId) fd.append('clientId', docForm.clientId)
-                  if (docForm.investigationId) fd.append('investigationId', docForm.investigationId)
-                  await apiUpload(`/platform/organizations/${id}/crm/documents`, fd)
-                  setDocForm({ file: null, title: '', category: '', clientId: '', investigationId: '' })
-                  setDocInputKey((k) => k + 1)
-                })
-              }
-            >
-              Upload document
-            </button>
-          </Panel>
+          </Modal>
 
-          <Panel title="Upload evidence">
+          <Modal
+            open={createModal === 'evidence'}
+            onClose={() => {
+              if (saving) return
+              setCreateModal(null)
+              setEvidenceForm({ file: null, title: '', notes: '', investigationId: '' })
+              setEvidenceInputKey((k) => k + 1)
+              setError('')
+            }}
+            title="Upload evidence"
+            size="lg"
+            footer={
+              <>
+                <Btn
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    setCreateModal(null)
+                    setEvidenceForm({ file: null, title: '', notes: '', investigationId: '' })
+                    setEvidenceInputKey((k) => k + 1)
+                  }}
+                >
+                  Cancel
+                </Btn>
+                <Btn
+                  icon="upload"
+                  loading={saving}
+                  disabled={saving || !evidenceForm.file || !evidenceForm.investigationId}
+                  onClick={() =>
+                    run(async () => {
+                      const fd = new FormData()
+                      fd.append('file', evidenceForm.file)
+                      fd.append('investigationId', evidenceForm.investigationId)
+                      if (evidenceForm.title) fd.append('title', evidenceForm.title)
+                      if (evidenceForm.notes) fd.append('notes', evidenceForm.notes)
+                      await apiUpload(`/platform/organizations/${id}/crm/evidence`, fd)
+                      setEvidenceForm({ file: null, title: '', notes: '', investigationId: '' })
+                      setEvidenceInputKey((k) => k + 1)
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  {saving ? 'Uploading…' : 'Upload'}
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="File *">
-                <input key={evidenceInputKey} type="file" className={inputCls} onChange={(e) => setEvidenceForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} />
+                <input
+                  key={evidenceInputKey}
+                  type="file"
+                  className={inputCls}
+                  onChange={(e) => setEvidenceForm((f) => ({ ...f, file: e.target.files?.[0] || null }))}
+                />
               </Field>
               <Field label="Case *">
-                <select className={inputCls} value={evidenceForm.investigationId} onChange={(e) => setEvidenceForm((f) => ({ ...f, investigationId: e.target.value }))}>
+                <select
+                  className={inputCls}
+                  value={evidenceForm.investigationId}
+                  onChange={(e) => setEvidenceForm((f) => ({ ...f, investigationId: e.target.value }))}
+                >
                   <option value="">Select case</option>
-                  {cases.map((c) => <option key={c.id} value={c.id}>{c.reference}</option>)}
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.reference}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Title">
-                <input className={inputCls} value={evidenceForm.title} onChange={(e) => setEvidenceForm((f) => ({ ...f, title: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={evidenceForm.title}
+                  onChange={(e) => setEvidenceForm((f) => ({ ...f, title: e.target.value }))}
+                />
               </Field>
               <Field label="Notes">
-                <input className={inputCls} value={evidenceForm.notes} onChange={(e) => setEvidenceForm((f) => ({ ...f, notes: e.target.value }))} />
+                <input
+                  className={inputCls}
+                  value={evidenceForm.notes}
+                  onChange={(e) => setEvidenceForm((f) => ({ ...f, notes: e.target.value }))}
+                />
               </Field>
             </div>
-            <button
-              type="button"
-              disabled={saving || !evidenceForm.file || !evidenceForm.investigationId}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  const fd = new FormData()
-                  fd.append('file', evidenceForm.file)
-                  fd.append('investigationId', evidenceForm.investigationId)
-                  if (evidenceForm.title) fd.append('title', evidenceForm.title)
-                  if (evidenceForm.notes) fd.append('notes', evidenceForm.notes)
-                  await apiUpload(`/platform/organizations/${id}/crm/evidence`, fd)
-                  setEvidenceForm({ file: null, title: '', notes: '', investigationId: '' })
-                  setEvidenceInputKey((k) => k + 1)
-                })
-              }
-            >
-              Upload evidence
-            </button>
-          </Panel>
+          </Modal>
 
           <div>
             <h3 className="font-semibold mb-2">Documents</h3>
@@ -1551,32 +1796,153 @@ export default function PlatformCompanyDetail() {
       )}
 
       {org && tab === 'users' && (
-        <Table
-          headers={['Name', 'Email', 'Role', 'Last login', 'Status', '']}
-          empty="No users"
-          rows={(org.users || []).map((u) => [
-            `${u.firstName} ${u.lastName}`,
-            <EmailLink key="email" value={u.email} />,
-            label(u.role),
-            u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('en-GB') : 'Never',
-            <Badge key="b" status={u.isActive ? 'ACTIVE' : 'SUSPENDED'} tone={u.isActive ? 'green' : 'red'} />,
-            <button
-              key="a"
-              type="button"
-              disabled={saving}
-              className={btnSecondary}
-              onClick={() =>
-                run(() =>
-                  api(`/platform/organizations/${id}/users/${u.id}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({ isActive: !u.isActive }),
-                  }), { reloadCrm: false })
-              }
-            >
-              {u.isActive ? 'Deactivate' : 'Activate'}
-            </button>,
-          ])}
-        />
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <Btn icon="plus" onClick={() => setCreateModal('user')}>
+              Create user
+            </Btn>
+          </div>
+
+          <Modal
+            open={createModal === 'user'}
+            onClose={() => {
+              if (saving) return
+              setCreateModal(null)
+              setUserForm(emptyUserForm)
+              setError('')
+            }}
+            title="Create user"
+            size="lg"
+            footer={
+              <>
+                <Btn
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    setCreateModal(null)
+                    setUserForm(emptyUserForm)
+                  }}
+                >
+                  Cancel
+                </Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={
+                    saving ||
+                    !userForm.firstName ||
+                    !userForm.lastName ||
+                    !userForm.email ||
+                    userForm.password.length < 12
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/users`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          ...userForm,
+                          phone: userForm.phone || null,
+                        }),
+                      })
+                      setUserForm(emptyUserForm)
+                      setCreateModal(null)
+                    }, { reloadCrm: false })
+                  }
+                >
+                  Create user
+                </Btn>
+              </>
+            }
+          >
+            <div className="grid md:grid-cols-2 gap-3">
+              {[
+                ['firstName', 'First name *', 'e.g. Jane'],
+                ['lastName', 'Last name *', 'e.g. Smith'],
+                ['email', 'Email *', 'jane.smith@company.com'],
+                ['phone', 'Phone', '07xxx xxxxxx'],
+              ].map(([key, text, hint]) => (
+                <Field key={key} label={text}>
+                  <input
+                    className={inputCls}
+                    value={userForm[key]}
+                    onChange={(e) => setUserForm((f) => ({ ...f, [key]: e.target.value }))}
+                    placeholder={hint}
+                  />
+                </Field>
+              ))}
+              <Field label="Role *">
+                <select
+                  className={inputCls}
+                  value={userForm.role}
+                  onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value }))}
+                >
+                  {['SUPER_ADMIN', 'MANAGEMENT', 'OFFICE_ADMIN', 'ACCOUNTS', 'INVESTIGATOR'].map((r) => (
+                    <option key={r} value={r}>
+                      {label(r)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Password * (min 12 characters)">
+                <input
+                  type="password"
+                  className={inputCls}
+                  value={userForm.password}
+                  onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder="12+ chars, upper, lower, number, symbol"
+                />
+              </Field>
+            </div>
+          </Modal>
+
+          <Table
+            headers={['Name', 'Email', 'Role', 'Last login', 'Status', '']}
+            empty="No users"
+            rows={(org.users || []).map((u) => [
+              `${u.firstName} ${u.lastName}`,
+              <EmailLink key="email" value={u.email} />,
+              label(u.role),
+              u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('en-GB') : 'Never',
+              <Badge key="b" status={u.isActive ? 'ACTIVE' : 'SUSPENDED'} tone={u.isActive ? 'green' : 'red'} />,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  className={btnSecondary}
+                  onClick={() =>
+                    run(
+                      () =>
+                        api(`/platform/organizations/${id}/users/${u.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ isActive: !u.isActive }),
+                        }),
+                      { reloadCrm: false }
+                    )
+                  }
+                >
+                  {u.isActive ? 'Deactivate' : 'Activate'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  className={btnDanger}
+                  onClick={() => {
+                    if (!window.confirm(`Permanently delete ${u.firstName} ${u.lastName}?`)) return
+                    run(
+                      () =>
+                        api(`/platform/organizations/${id}/users/${u.id}`, {
+                          method: 'DELETE',
+                        }),
+                      { reloadCrm: false }
+                    )
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
+            ])}
+          />
+        </div>
       )}
 
       <FilePreview
@@ -1594,15 +1960,6 @@ function Field({ label: text, children }) {
   return (
     <div>
       <label className="text-xs text-slate-600">{text}</label>
-      {children}
-    </div>
-  )
-}
-
-function Panel({ title, children }) {
-  return (
-    <div className="rounded-lg border border-[var(--crm-border)] bg-white p-4 space-y-1">
-      <h3 className="font-semibold mb-2">{title}</h3>
       {children}
     </div>
   )

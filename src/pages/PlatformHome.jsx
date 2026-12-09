@@ -212,6 +212,7 @@ export default function PlatformHome() {
                     required
                     value={createForm.companyName}
                     onChange={(e) => setCreate('companyName', e.target.value)}
+                    placeholder="e.g. Demo Investigations"
                   />
                 </Field>
                 <Field label="Subdomain slug *">
@@ -223,6 +224,7 @@ export default function PlatformHome() {
                       setSlugTouched(true)
                       setCreate('slug', slugify(e.target.value))
                     }}
+                    placeholder="demo-investigations"
                   />
                 </Field>
                 <Field label="Trading name">
@@ -317,6 +319,7 @@ export default function PlatformHome() {
                     required
                     value={createForm.adminEmail}
                     onChange={(e) => setCreate('adminEmail', e.target.value)}
+                    placeholder="admin@company.com"
                   />
                 </Field>
                 <Field label="Admin phone">

@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-export const inputCls = 'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white'
+export const inputCls =
+  'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400'
 export const btnPrimary =
   'inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--crm-accent)] text-white px-4 py-2 text-sm disabled:opacity-60 hover:bg-[var(--crm-accent-strong)]'
 export const btnSecondary =
@@ -278,6 +279,12 @@ export function FieldIcon({ name, className = 'w-4 h-4' }) {
           <path d="M12 4v10M8 10l4 4 4-4M5 18h14" />
         </svg>
       )
+    case 'upload':
+      return (
+        <svg {...props}>
+          <path d="M12 16V6M8 10l4-4 4 4M5 18h14" />
+        </svg>
+      )
     default:
       return (
         <svg {...props}>
@@ -329,7 +336,7 @@ export function SearchInput({ value, onChange, placeholder, className = '', inpu
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className={`w-full rounded-md border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm ${inputClassName}`}
+        className={`w-full rounded-md border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 ${inputClassName}`}
         {...rest}
       />
     </div>
