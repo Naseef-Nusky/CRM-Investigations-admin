@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { Badge, Field, Panel, btnPrimary, btnSecondary, inputCls, label } from '../components/ui'
+import { Badge, Btn, Field, Modal, SearchInput, inputCls, label } from '../components/ui'
 
 const STATUS_TONE = {
   TRIAL: 'amber',
@@ -103,8 +103,15 @@ export default function PlatformHome() {
     setCreateForm((prev) => ({ ...prev, [key]: value }))
   }
 
+  function closeCreate() {
+    setShowCreate(false)
+    setCreateForm(emptyCreate)
+    setSlugTouched(false)
+    setCreateError('')
+  }
+
   async function createCompany(e) {
-    e.preventDefault()
+    e?.preventDefault()
     setCreateError('')
     setSaving(true)
     try {
@@ -135,11 +142,11 @@ export default function PlatformHome() {
           adminPassword: createForm.adminPassword,
         }),
       })
-      const orgId = res.data.organization.id
+      const created = res.data.organization
       setShowCreate(false)
       setCreateForm(emptyCreate)
       setSlugTouched(false)
-      navigate(`/companies/${orgId}`)
+      navigate(`/companies/${created.slug || created.id}`)
     } catch (err) {
       setCreateError(err.message)
     } finally {
@@ -168,23 +175,34 @@ export default function PlatformHome() {
             Add companies and manage every investigation company on Investigators CRM
           </p>
         </div>
-        <button
-          type="button"
-          className={btnPrimary}
+        <Btn
+          icon="plus"
           onClick={() => {
-            setShowCreate((v) => !v)
+            setShowCreate(true)
             setCreateError('')
           }}
         >
-          {showCreate ? 'Close' : 'Add company'}
-        </button>
+          Add company
+        </Btn>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      {showCreate && (
-        <Panel title="Add company">
-          <form onSubmit={createCompany} className="space-y-5">
+      <Modal
+        open={showCreate}
+        onClose={closeCreate}
+        title="Add company"
+        size="xl"
+        footer={
+          <>
+            <Btn variant="secondary" onClick={closeCreate}>Cancel</Btn>
+            <Btn type="submit" form="create-company-form" icon="plus" loading={saving} disabled={saving}>
+              {saving ? 'Creating…' : 'Create company'}
+            </Btn>
+          </>
+        }
+      >
+          <form id="create-company-form" onSubmit={createCompany} className="space-y-5">
             <div>
               <h4 className="text-sm font-medium text-slate-900 mb-2">Company details</h4>
               <div className="grid md:grid-cols-2 gap-3">
@@ -319,26 +337,8 @@ export default function PlatformHome() {
             </div>
 
             {createError && <p className="text-sm text-red-600">{createError}</p>}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={saving} className={btnPrimary}>
-                {saving ? 'Creating…' : 'Create company'}
-              </button>
-              <button
-                type="button"
-                className={btnSecondary}
-                onClick={() => {
-                  setShowCreate(false)
-                  setCreateForm(emptyCreate)
-                  setSlugTouched(false)
-                  setCreateError('')
-                }}
-              >
-                Cancel
-              </button>
-            </div>
           </form>
-        </Panel>
-      )}
+      </Modal>
 
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
         {cards.map((c) => (
@@ -352,11 +352,11 @@ export default function PlatformHome() {
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
         <div className="w-full sm:min-w-[16rem] sm:flex-1">
           <label className="text-xs text-slate-600">Search companies</label>
-          <input
-            className={inputCls}
+          <SearchInput
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Name or subdomain slug"
+            className="mt-1"
             onKeyDown={(e) => {
               if (e.key === 'Enter') applyFilters()
             }}
@@ -372,9 +372,9 @@ export default function PlatformHome() {
             <option value="CANCELLED">Cancelled</option>
           </select>
         </div>
-        <button type="button" className={`${btnSecondary} w-full sm:w-auto`} onClick={() => applyFilters()}>
-          Filter
-        </button>
+        <Btn type="button" icon="search" variant="secondary" className="w-full sm:w-auto" onClick={() => applyFilters()}>
+          Search
+        </Btn>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-[var(--crm-border)] bg-white">
@@ -394,7 +394,7 @@ export default function PlatformHome() {
             {organizations.map((org) => (
               <tr key={org.id} className="border-t border-[var(--crm-border)] hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <Link to={`/companies/${org.id}`} className="font-medium text-[var(--crm-accent-strong)] hover:underline">
+                  <Link to={`/companies/${org.slug || org.id}`} className="font-medium text-[var(--crm-accent-strong)] hover:underline">
                     {org.name}
                   </Link>
                   <p className="text-xs text-[var(--crm-muted)] mt-0.5">{org.slug}</p>

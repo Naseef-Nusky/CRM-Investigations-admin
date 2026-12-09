@@ -1,8 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, apiDownload, apiUpload } from '../lib/api'
 import FilePreview from '../components/FilePreview'
-import { Badge, btnPrimary, btnSecondary, btnSmall, inputCls, label } from '../components/ui'
+import { usePageCrumb } from '../context/PageMetaContext'
+import {
+  Badge,
+  Btn,
+  EmailLink,
+  Loading,
+  Modal,
+  PhoneLink,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  btnSmall,
+  inputCls,
+  label,
+} from '../components/ui'
 
 const STATUS_TONE = {
   TRIAL: 'amber',
@@ -78,12 +92,17 @@ const emptyClient = {
 
 export default function PlatformCompanyDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [tab, setTab] = useState('clients')
   const [org, setOrg] = useState(null)
+  usePageCrumb(org?.name || null)
   const [crm, setCrm] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [createModal, setCreateModal] = useState(null)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [showDeleteCompany, setShowDeleteCompany] = useState(false)
   const [form, setForm] = useState({
     name: '',
     plan: '',
@@ -206,6 +225,9 @@ export default function PlatformCompanyDetail() {
       vatNumber: organization.vatNumber || '',
       language: organization.language || 'en-GB',
     })
+    if (organization.slug && organization.slug !== id) {
+      navigate(`/companies/${organization.slug}`, { replace: true })
+    }
   }
 
   async function loadCrm() {
@@ -217,15 +239,15 @@ export default function PlatformCompanyDetail() {
     Promise.all([loadOrg(), loadCrm()]).catch((err) => setError(err.message))
   }, [id])
 
-  async function run(action, { reloadCrm = true } = {}) {
+  async function run(action, { reloadCrm = true, reloadOrg = true, successMessage = 'Saved' } = {}) {
     setSaving(true)
     setError('')
     setMessage('')
     try {
       await action()
-      await loadOrg()
+      if (reloadOrg) await loadOrg()
       if (reloadCrm) await loadCrm()
-      setMessage('Saved')
+      if (successMessage) setMessage(successMessage)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -234,7 +256,7 @@ export default function PlatformCompanyDetail() {
   }
 
   if (!org && !error) {
-    return <p className="text-sm text-slate-600">Loading company…</p>
+    return <Loading label="Loading company…" size="lg" center />
   }
 
   return (
@@ -431,14 +453,113 @@ export default function PlatformCompanyDetail() {
                   Extend
                 </button>
               </div>
+              <button
+                type="button"
+                disabled={saving}
+                className={btnDanger}
+                onClick={() => {
+                  setDeleteConfirm('')
+                  setShowDeleteCompany(true)
+                }}
+              >
+                Delete company
+              </button>
             </div>
           </div>
+
+          <Modal
+            open={showDeleteCompany}
+            onClose={() => {
+              if (!saving) setShowDeleteCompany(false)
+            }}
+            title="Delete company permanently?"
+            footer={
+              <>
+                <Btn variant="secondary" disabled={saving} onClick={() => setShowDeleteCompany(false)}>
+                  Cancel
+                </Btn>
+                <Btn
+                  variant="danger"
+                  loading={saving}
+                  disabled={saving || deleteConfirm.trim() !== org.slug}
+                  onClick={() =>
+                    run(
+                      async () => {
+                        await api(`/platform/organizations/${id}`, {
+                          method: 'DELETE',
+                          body: JSON.stringify({ confirm: deleteConfirm.trim() }),
+                        })
+                        navigate('/')
+                      },
+                      { reloadCrm: false, reloadOrg: false, successMessage: '' }
+                    )
+                  }
+                >
+                  Delete forever
+                </Btn>
+              </>
+            }
+          >
+            <p className="text-sm text-slate-700">
+              This permanently removes <span className="font-medium">{org.name}</span>, all users,
+              clients, cases, files and finance records. Type the slug{' '}
+              <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">{org.slug}</span>{' '}
+              to confirm.
+            </p>
+            <Field label="Company slug" className="mt-3">
+              <input
+                className={inputCls}
+                value={deleteConfirm}
+                onChange={(e) => setDeleteConfirm(e.target.value)}
+                placeholder={org.slug}
+                autoComplete="off"
+              />
+            </Field>
+          </Modal>
         </div>
       )}
 
       {org && tab === 'clients' && (
         <div className="space-y-4">
-          <Panel title="Add client">
+          <div className="flex justify-end">
+            <Btn icon="plus" onClick={() => setCreateModal('client')}>Add client</Btn>
+          </div>
+          <Modal
+            open={createModal === 'client'}
+            onClose={() => {
+              setCreateModal(null)
+              setClientForm(emptyClient)
+              setError('')
+            }}
+            title="Add client"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => {
+                  setCreateModal(null)
+                  setClientForm(emptyClient)
+                  setError('')
+                }}>Cancel</Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/clients`, {
+                        method: 'POST',
+                        body: JSON.stringify(clientForm),
+                      })
+                      setClientForm(emptyClient)
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Create client
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               {Object.entries({
                 fullName: 'Full name',
@@ -458,40 +579,67 @@ export default function PlatformCompanyDetail() {
                 </Field>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/clients`, {
-                    method: 'POST',
-                    body: JSON.stringify(clientForm),
-                  })
-                  setClientForm(emptyClient)
-                })
-              }
-            >
-              Create client
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['Name', 'Email', 'Phone', 'Cases', '']}
             empty="No clients"
             rows={clients.map((c) => [
               c.fullName,
-              c.email || '—',
-              c.telephone || '—',
+              <EmailLink key="email" value={c.email} />,
+              <PhoneLink key="phone" value={c.telephone} />,
               c._count?.investigations ?? 0,
-              <button key="e" type="button" className={btnSecondary} onClick={() => setEditClient({ ...c })}>
-                Edit
-              </button>,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button type="button" className={btnSecondary} onClick={() => setEditClient({ ...c })}>
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={saving}
+                  onClick={() => {
+                    if (!window.confirm(`Delete client ${c.fullName}? Related cases and records will also be removed.`)) return
+                    run(() => api(`/platform/organizations/${id}/crm/clients/${c.id}`, { method: 'DELETE' }))
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
             ])}
           />
 
-          {editClient && (
-            <Panel title={`Edit client · ${editClient.fullName}`}>
+          <Modal
+            open={Boolean(editClient)}
+            onClose={() => {
+              setEditClient(null)
+              setError('')
+            }}
+            title={`Edit client · ${editClient?.fullName || ''}`}
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => setEditClient(null)}>Cancel</Btn>
+                <Btn
+                  icon="save"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/clients/${editClient.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify(editClient),
+                      })
+                      setEditClient(null)
+                    })
+                  }
+                >
+                  Save client
+                </Btn>
+              </>
+            }
+          >
+            {editClient && (
+              <>
               <div className="grid md:grid-cols-2 gap-3">
                 {['fullName', 'email', 'telephone', 'city', 'postcode', 'enquirySource'].map((key) => (
                   <Field key={key} label={label(key)}>
@@ -504,35 +652,53 @@ export default function PlatformCompanyDetail() {
                   </Field>
                 </div>
               </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  className={btnPrimary}
-                  onClick={() =>
-                    run(async () => {
-                      await api(`/platform/organizations/${id}/crm/clients/${editClient.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify(editClient),
-                      })
-                      setEditClient(null)
-                    })
-                  }
-                >
-                  Save client
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => setEditClient(null)}>
-                  Cancel
-                </button>
-              </div>
-            </Panel>
-          )}
+              </>
+            )}
+          </Modal>
         </div>
       )}
 
       {org && tab === 'cases' && (
         <div className="space-y-4">
-          <Panel title="Create case">
+          <div className="flex justify-end">
+            <Btn icon="plus" onClick={() => setCreateModal('case')}>Create case</Btn>
+          </div>
+          <Modal
+            open={createModal === 'case'}
+            onClose={() => {
+              setCreateModal(null)
+              setCaseForm({ clientId: '', serviceId: '', status: 'NEW_ENQUIRY', quotedPrice: '', agreedPrice: '', instructions: '' })
+              setError('')
+            }}
+            title="Create case"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => {
+                  setCreateModal(null)
+                  setCaseForm({ clientId: '', serviceId: '', status: 'NEW_ENQUIRY', quotedPrice: '', agreedPrice: '', instructions: '' })
+                  setError('')
+                }}>Cancel</Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/cases`, {
+                        method: 'POST',
+                        body: JSON.stringify(caseForm),
+                      })
+                      setCaseForm({ clientId: '', serviceId: '', status: 'NEW_ENQUIRY', quotedPrice: '', agreedPrice: '', instructions: '' })
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Create case
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="Client">
                 <select className={inputCls} value={caseForm.clientId} onChange={(e) => setCaseForm((f) => ({ ...f, clientId: e.target.value }))}>
@@ -564,23 +730,7 @@ export default function PlatformCompanyDetail() {
                 </Field>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/cases`, {
-                    method: 'POST',
-                    body: JSON.stringify(caseForm),
-                  })
-                  setCaseForm({ clientId: '', serviceId: '', status: 'NEW_ENQUIRY', quotedPrice: '', agreedPrice: '', instructions: '' })
-                })
-              }
-            >
-              Create case
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['Reference', 'Client', 'Status', 'Service', '']}
@@ -590,14 +740,74 @@ export default function PlatformCompanyDetail() {
               c.client?.fullName || '—',
               <Badge key="s" status={c.status} />,
               c.service?.name || '—',
-              <button key="e" type="button" className={btnSecondary} onClick={() => setEditCase({ ...c, assignedInvestigatorId: c.assignedInvestigator?.id || '', serviceId: c.service?.id || '' })}>
-                Edit
-              </button>,
+              <div key="a" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() =>
+                    setEditCase({
+                      ...c,
+                      assignedInvestigatorId: c.assignedInvestigator?.id || '',
+                      serviceId: c.service?.id || '',
+                    })
+                  }
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={saving}
+                  onClick={() => {
+                    if (!window.confirm(`Delete case ${c.reference}?`)) return
+                    run(() => api(`/platform/organizations/${id}/crm/cases/${c.id}`, { method: 'DELETE' }))
+                  }}
+                >
+                  Delete
+                </button>
+              </div>,
             ])}
           />
 
-          {editCase && (
-            <Panel title={`Edit case · ${editCase.reference}`}>
+          <Modal
+            open={Boolean(editCase)}
+            onClose={() => {
+              setEditCase(null)
+              setError('')
+            }}
+            title={`Edit case · ${editCase?.reference || ''}`}
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => setEditCase(null)}>Cancel</Btn>
+                <Btn
+                  icon="save"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/cases/${editCase.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                          status: editCase.status,
+                          serviceId: editCase.serviceId || null,
+                          assignedInvestigatorId: editCase.assignedInvestigatorId || null,
+                          agreedPrice: editCase.agreedPrice,
+                          instructions: editCase.instructions,
+                          managementNotes: editCase.managementNotes,
+                        }),
+                      })
+                      setEditCase(null)
+                    })
+                  }
+                >
+                  Save case
+                </Btn>
+              </>
+            }
+          >
+            {editCase && (
+              <>
               <div className="grid md:grid-cols-2 gap-3">
                 <Field label="Status">
                   <select className={inputCls} value={editCase.status} onChange={(e) => setEditCase((c) => ({ ...c, status: e.target.value }))}>
@@ -632,40 +842,53 @@ export default function PlatformCompanyDetail() {
                   </Field>
                 </div>
               </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  className={btnPrimary}
-                  onClick={() =>
-                    run(async () => {
-                      await api(`/platform/organizations/${id}/crm/cases/${editCase.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({
-                          status: editCase.status,
-                          serviceId: editCase.serviceId || null,
-                          assignedInvestigatorId: editCase.assignedInvestigatorId || null,
-                          agreedPrice: editCase.agreedPrice,
-                          instructions: editCase.instructions,
-                          managementNotes: editCase.managementNotes,
-                        }),
-                      })
-                      setEditCase(null)
-                    })
-                  }
-                >
-                  Save case
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => setEditCase(null)}>Cancel</button>
-              </div>
-            </Panel>
-          )}
+              </>
+            )}
+          </Modal>
         </div>
       )}
 
       {org && tab === 'enquiries' && (
         <div className="space-y-4">
-          <Panel title="Create enquiry">
+          <div className="flex justify-end">
+            <Btn icon="plus" onClick={() => setCreateModal('enquiry')}>Create enquiry</Btn>
+          </div>
+          <Modal
+            open={createModal === 'enquiry'}
+            onClose={() => {
+              setCreateModal(null)
+              setEnquiryForm({ clientId: '', serviceId: '', summary: '', status: 'OPEN', notes: '' })
+              setError('')
+            }}
+            title="Create enquiry"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => {
+                  setCreateModal(null)
+                  setEnquiryForm({ clientId: '', serviceId: '', summary: '', status: 'OPEN', notes: '' })
+                  setError('')
+                }}>Cancel</Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/enquiries`, {
+                        method: 'POST',
+                        body: JSON.stringify(enquiryForm),
+                      })
+                      setEnquiryForm({ clientId: '', serviceId: '', summary: '', status: 'OPEN', notes: '' })
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Create enquiry
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="Client">
                 <select className={inputCls} value={enquiryForm.clientId} onChange={(e) => setEnquiryForm((f) => ({ ...f, clientId: e.target.value }))}>
@@ -690,23 +913,7 @@ export default function PlatformCompanyDetail() {
                 </Field>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/enquiries`, {
-                    method: 'POST',
-                    body: JSON.stringify(enquiryForm),
-                  })
-                  setEnquiryForm({ clientId: '', serviceId: '', summary: '', status: 'OPEN', notes: '' })
-                })
-              }
-            >
-              Create enquiry
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['Client', 'Summary', 'Status', 'Created', '']}
@@ -720,8 +927,42 @@ export default function PlatformCompanyDetail() {
             ])}
           />
 
-          {editEnquiry && (
-            <Panel title="Edit enquiry">
+          <Modal
+            open={Boolean(editEnquiry)}
+            onClose={() => {
+              setEditEnquiry(null)
+              setError('')
+            }}
+            title="Edit enquiry"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => setEditEnquiry(null)}>Cancel</Btn>
+                <Btn
+                  icon="save"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/enquiries/${editEnquiry.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                          status: editEnquiry.status,
+                          summary: editEnquiry.summary,
+                          notes: editEnquiry.notes,
+                        }),
+                      })
+                      setEditEnquiry(null)
+                    })
+                  }
+                >
+                  Save enquiry
+                </Btn>
+              </>
+            }
+          >
+            {editEnquiry && (
+              <>
               <div className="grid md:grid-cols-2 gap-3">
                 <Field label="Status">
                   <select className={inputCls} value={editEnquiry.status} onChange={(e) => setEditEnquiry((x) => ({ ...x, status: e.target.value }))}>
@@ -739,37 +980,54 @@ export default function PlatformCompanyDetail() {
                   </Field>
                 </div>
               </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  className={btnPrimary}
-                  onClick={() =>
-                    run(async () => {
-                      await api(`/platform/organizations/${id}/crm/enquiries/${editEnquiry.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({
-                          status: editEnquiry.status,
-                          summary: editEnquiry.summary,
-                          notes: editEnquiry.notes,
-                        }),
-                      })
-                      setEditEnquiry(null)
-                    })
-                  }
-                >
-                  Save enquiry
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => setEditEnquiry(null)}>Cancel</button>
-              </div>
-            </Panel>
-          )}
+              </>
+            )}
+          </Modal>
         </div>
       )}
 
       {org && tab === 'finance' && (
         <div className="space-y-4">
-          <Panel title="Add payment">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Btn icon="plus" onClick={() => setCreateModal('payment')}>Add payment</Btn>
+            <Btn icon="plus" onClick={() => setCreateModal('quotation')}>Add quotation</Btn>
+          </div>
+          <Modal
+            open={createModal === 'payment'}
+            onClose={() => {
+              setCreateModal(null)
+              setPaymentForm({ clientId: '', investigationId: '', amount: '', status: 'PAYMENT_RECEIVED', method: '', notes: '' })
+              setError('')
+            }}
+            title="Add payment"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => {
+                  setCreateModal(null)
+                  setPaymentForm({ clientId: '', investigationId: '', amount: '', status: 'PAYMENT_RECEIVED', method: '', notes: '' })
+                  setError('')
+                }}>Cancel</Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/payments`, {
+                        method: 'POST',
+                        body: JSON.stringify(paymentForm),
+                      })
+                      setPaymentForm({ clientId: '', investigationId: '', amount: '', status: 'PAYMENT_RECEIVED', method: '', notes: '' })
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Create payment
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="Client">
                 <select
@@ -799,23 +1057,7 @@ export default function PlatformCompanyDetail() {
                 <input className={inputCls} value={paymentForm.method} onChange={(e) => setPaymentForm((f) => ({ ...f, method: e.target.value }))} />
               </Field>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/payments`, {
-                    method: 'POST',
-                    body: JSON.stringify(paymentForm),
-                  })
-                  setPaymentForm({ clientId: '', investigationId: '', amount: '', status: 'PAYMENT_RECEIVED', method: '', notes: '' })
-                })
-              }
-            >
-              Create payment
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['Client / case', 'Amount', 'Status', 'Date', '']}
@@ -829,26 +1071,21 @@ export default function PlatformCompanyDetail() {
             ])}
           />
 
-          {editPayment && (
-            <Panel title="Edit payment">
-              <div className="grid md:grid-cols-2 gap-3">
-                <Field label="Amount">
-                  <input type="number" className={inputCls} value={editPayment.amount ?? ''} onChange={(e) => setEditPayment((p) => ({ ...p, amount: e.target.value }))} />
-                </Field>
-                <Field label="Status">
-                  <select className={inputCls} value={editPayment.status} onChange={(e) => setEditPayment((p) => ({ ...p, status: e.target.value }))}>
-                    {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
-                  </select>
-                </Field>
-                <Field label="Method">
-                  <input className={inputCls} value={editPayment.method || ''} onChange={(e) => setEditPayment((p) => ({ ...p, method: e.target.value }))} />
-                </Field>
-              </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
+          <Modal
+            open={Boolean(editPayment)}
+            onClose={() => {
+              setEditPayment(null)
+              setError('')
+            }}
+            title="Edit payment"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => setEditPayment(null)}>Cancel</Btn>
+                <Btn
+                  icon="save"
+                  loading={saving}
                   disabled={saving}
-                  className={btnPrimary}
                   onClick={() =>
                     run(async () => {
                       await api(`/platform/organizations/${id}/crm/payments/${editPayment.id}`, {
@@ -865,13 +1102,65 @@ export default function PlatformCompanyDetail() {
                   }
                 >
                   Save payment
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => setEditPayment(null)}>Cancel</button>
+                </Btn>
+              </>
+            }
+          >
+            {editPayment && (
+              <>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Field label="Amount">
+                  <input type="number" className={inputCls} value={editPayment.amount ?? ''} onChange={(e) => setEditPayment((p) => ({ ...p, amount: e.target.value }))} />
+                </Field>
+                <Field label="Status">
+                  <select className={inputCls} value={editPayment.status} onChange={(e) => setEditPayment((p) => ({ ...p, status: e.target.value }))}>
+                    {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+                  </select>
+                </Field>
+                <Field label="Method">
+                  <input className={inputCls} value={editPayment.method || ''} onChange={(e) => setEditPayment((p) => ({ ...p, method: e.target.value }))} />
+                </Field>
               </div>
-            </Panel>
-          )}
+              </>
+            )}
+          </Modal>
 
-          <Panel title="Add quotation">
+          <Modal
+            open={createModal === 'quotation'}
+            onClose={() => {
+              setCreateModal(null)
+              setQuoteForm({ serviceId: '', enquiryId: '', amount: '', status: 'ISSUED', details: '' })
+              setError('')
+            }}
+            title="Add quotation"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => {
+                  setCreateModal(null)
+                  setQuoteForm({ serviceId: '', enquiryId: '', amount: '', status: 'ISSUED', details: '' })
+                  setError('')
+                }}>Cancel</Btn>
+                <Btn
+                  icon="plus"
+                  loading={saving}
+                  disabled={saving}
+                  onClick={() =>
+                    run(async () => {
+                      await api(`/platform/organizations/${id}/crm/quotations`, {
+                        method: 'POST',
+                        body: JSON.stringify(quoteForm),
+                      })
+                      setQuoteForm({ serviceId: '', enquiryId: '', amount: '', status: 'ISSUED', details: '' })
+                      setCreateModal(null)
+                    })
+                  }
+                >
+                  Create quotation
+                </Btn>
+              </>
+            }
+          >
             <div className="grid md:grid-cols-2 gap-3">
               <Field label="Service">
                 <select className={inputCls} value={quoteForm.serviceId} onChange={(e) => setQuoteForm((f) => ({ ...f, serviceId: e.target.value }))}>
@@ -896,23 +1185,7 @@ export default function PlatformCompanyDetail() {
                 </select>
               </Field>
             </div>
-            <button
-              type="button"
-              disabled={saving}
-              className={`${btnPrimary} mt-3`}
-              onClick={() =>
-                run(async () => {
-                  await api(`/platform/organizations/${id}/crm/quotations`, {
-                    method: 'POST',
-                    body: JSON.stringify(quoteForm),
-                  })
-                  setQuoteForm({ serviceId: '', enquiryId: '', amount: '', status: 'ISSUED', details: '' })
-                })
-              }
-            >
-              Create quotation
-            </button>
-          </Panel>
+          </Modal>
 
           <Table
             headers={['Client', 'Service', 'Amount', 'Status', '']}
@@ -926,28 +1199,21 @@ export default function PlatformCompanyDetail() {
             ])}
           />
 
-          {editQuote && (
-            <Panel title="Edit quotation">
-              <div className="grid md:grid-cols-2 gap-3">
-                <Field label="Amount">
-                  <input type="number" className={inputCls} value={editQuote.amount ?? ''} onChange={(e) => setEditQuote((q) => ({ ...q, amount: e.target.value }))} />
-                </Field>
-                <Field label="Status">
-                  <select className={inputCls} value={editQuote.status || 'ISSUED'} onChange={(e) => setEditQuote((q) => ({ ...q, status: e.target.value }))}>
-                    {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
-                  </select>
-                </Field>
-                <div className="md:col-span-2">
-                  <Field label="Details">
-                    <textarea className={inputCls} rows={2} value={editQuote.details || ''} onChange={(e) => setEditQuote((q) => ({ ...q, details: e.target.value }))} />
-                  </Field>
-                </div>
-              </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
+          <Modal
+            open={Boolean(editQuote)}
+            onClose={() => {
+              setEditQuote(null)
+              setError('')
+            }}
+            title="Edit quotation"
+            size="lg"
+            footer={
+              <>
+                <Btn variant="secondary" onClick={() => setEditQuote(null)}>Cancel</Btn>
+                <Btn
+                  icon="save"
+                  loading={saving}
                   disabled={saving}
-                  className={btnPrimary}
                   onClick={() =>
                     run(async () => {
                       await api(`/platform/organizations/${id}/crm/quotations/${editQuote.id}`, {
@@ -963,11 +1229,30 @@ export default function PlatformCompanyDetail() {
                   }
                 >
                   Save quotation
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => setEditQuote(null)}>Cancel</button>
+                </Btn>
+              </>
+            }
+          >
+            {editQuote && (
+              <>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Field label="Amount">
+                  <input type="number" className={inputCls} value={editQuote.amount ?? ''} onChange={(e) => setEditQuote((q) => ({ ...q, amount: e.target.value }))} />
+                </Field>
+                <Field label="Status">
+                  <select className={inputCls} value={editQuote.status || 'ISSUED'} onChange={(e) => setEditQuote((q) => ({ ...q, status: e.target.value }))}>
+                    {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+                  </select>
+                </Field>
+                <div className="md:col-span-2">
+                  <Field label="Details">
+                    <textarea className={inputCls} rows={2} value={editQuote.details || ''} onChange={(e) => setEditQuote((q) => ({ ...q, details: e.target.value }))} />
+                  </Field>
+                </div>
               </div>
-            </Panel>
-          )}
+              </>
+            )}
+          </Modal>
         </div>
       )}
 
@@ -1271,7 +1556,7 @@ export default function PlatformCompanyDetail() {
           empty="No users"
           rows={(org.users || []).map((u) => [
             `${u.firstName} ${u.lastName}`,
-            u.email,
+            <EmailLink key="email" value={u.email} />,
             label(u.role),
             u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('en-GB') : 'Never',
             <Badge key="b" status={u.isActive ? 'ACTIVE' : 'SUSPENDED'} tone={u.isActive ? 'green' : 'red'} />,

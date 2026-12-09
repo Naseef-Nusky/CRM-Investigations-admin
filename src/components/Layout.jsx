@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { PageMetaProvider, usePageMeta } from '../context/PageMetaContext'
 import MobileTabBar from './MobileTabBar'
 
 const NAV = [
@@ -43,12 +44,26 @@ function NavIcon({ name }) {
   }
 }
 
-function breadcrumb(pathname) {
+function isOpaqueId(value) {
+  return /^c[a-z0-9]{20,}$/i.test(value)
+}
+
+function breadcrumb(pathname, crumb) {
   if (pathname === '/') return 'Companies'
   const parts = pathname.split('/').filter(Boolean)
   return parts
-    .map((p) => p.replace(/-/g, ' '))
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .map((p, index) => {
+      if (parts[0] === 'companies' && index === 1) {
+        if (crumb) return crumb
+        if (isOpaqueId(p)) return 'Company'
+      }
+      if (isOpaqueId(p)) return crumb || 'Detail'
+      return p
+        .replace(/-/g, ' ')
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ')
+    })
     .join(' › ')
 }
 
@@ -121,8 +136,9 @@ function SidebarContent({ user, initials, activeStatus, onListPage, onNavigate, 
   )
 }
 
-export default function Layout() {
+function LayoutShell() {
   const { user, logout } = useAuth()
+  const { crumb } = usePageMeta()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -130,6 +146,10 @@ export default function Layout() {
 
   const onListPage = location.pathname === '/'
   const activeStatus = onListPage ? searchParams.get('status') || '' : null
+  const crumbs = useMemo(
+    () => breadcrumb(location.pathname, crumb),
+    [location.pathname, crumb]
+  )
 
   const initials = useMemo(() => {
     const a = (user?.firstName || '').charAt(0)
@@ -162,7 +182,7 @@ export default function Layout() {
         <header className="z-20 min-h-14 shrink-0 border-b border-[var(--crm-border)] bg-white/95 backdrop-blur-md flex items-center gap-3 px-3 md:px-5">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--crm-muted)]">Platform admin</p>
-            <p className="text-[15px] md:text-sm font-semibold truncate">{breadcrumb(location.pathname)}</p>
+            <p className="text-[15px] md:text-sm font-semibold truncate">{crumbs}</p>
           </div>
         </header>
 
@@ -196,5 +216,13 @@ export default function Layout() {
         <MobileTabBar moreActive={mobileNav} onMore={() => setMobileNav(true)} />
       </div>
     </div>
+  )
+}
+
+export default function Layout() {
+  return (
+    <PageMetaProvider>
+      <LayoutShell />
+    </PageMetaProvider>
   )
 }

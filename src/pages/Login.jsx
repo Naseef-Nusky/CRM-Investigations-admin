@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { Btn } from '../components/ui'
 
 export default function Login() {
   const { user, login, logout } = useAuth()
@@ -98,13 +99,9 @@ export default function Login() {
             </div>
           )}
           {error && <p className="text-sm text-red-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-[var(--crm-accent)] hover:bg-[var(--crm-accent-strong)] text-white py-2.5 text-sm font-medium disabled:opacity-60"
-          >
+          <Btn type="submit" loading={submitting} className="w-full py-2.5 font-medium">
             {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Btn>
         </form>
       </div>
     </div>
